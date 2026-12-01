@@ -81,3 +81,44 @@ A short anonymous survey (e.g. on 1ka.si) for students and young tenants in Mari
 - [HousingAnywhere API announcement](https://housinganywhere.com/opening-up-the-rental-market-with-the-new-housinganywhere-api)
 - GitHub: [matkopolo/SREO (ETN rental archives)](https://github.com/matkopolo/SREO---Slovenian-real-estate-observer), [JanDolenc/nepremicnine-sledilnik](https://github.com/JanDolenc/nepremicnine-sledilnik), [FilipCvetko/nepremicnine](https://github.com/FilipCvetko/nepremicnine)
 - [Slovenia rent inflation (SURS data)](https://tradingeconomics.com/slovenia/rent-inflation) and [OECD rent price index for Slovenia](https://statisticsoftheworld.com/series/OECD.HOUSING.RENT.IX.Q/slovenia)
+
+## Poland: apartment-prices-in-poland (issue #9)
+
+Data spike, 2026-12-01. Code: `ml/poland.py`, run with `uv run python -m ml.poland`.
+
+**Source and licence.** [Apartment Prices in Poland](https://www.kaggle.com/datasets/krzysztofjamroz/apartment-prices-in-poland) (Krzysztof Jamroz): monthly snapshots of sale and rent offers from local listing websites in the 15 largest Polish cities, extended with OpenStreetMap distances to points of interest. Licence: Apache 2.0 according to the Kaggle page, as recorded in #9. Download it from Kaggle (account needed) and put the eight `apartments_rent_pl_YYYY_MM.csv` files in `ml/data/poland/`; raw data stays out of Git.
+
+**Rows.** 70,847 rows in the eight monthly rent files (Nov 2023 to Jun 2024), 37,941 unique listings after keeping each `id` once at its latest month (5,060 listings changed price between months). Cleaning removes 116 listings priced below 40 % of their city median per m², 110 of them a block of Katowice errors at about 11 PLN/m², leaving **37,825**. Warsaw is 39 % of them, Kraków 20 %, Wrocław 10 %. Split 80/20 with seed 42: 30,260 train, 7,565 test.
+
+**Rent definition.** `price` is the advertised monthly rent in PLN. The dataset description does not say whether it includes the administrative fee (czynsz). Polish listings normally show the czynsz separately from the headline rent, so we treat `price` as excluding it, which matches our definition. Unverified.
+
+**Recency.** Asking rents from November 2023 to June 2024.
+
+**Features**, mapped to the #7 columns:
+
+| Poland | #7 column | Note |
+| --- | --- | --- |
+| `squareMeters` | `size_m2` | |
+| `rooms` | `rooms` | |
+| `floor` | `floor` | ground floor appears to be stored as missing: map Slovenian floor 0 to missing |
+| `floorCount` | `building_floors` | |
+| `buildYear` | `year_built` | |
+| `hasBalcony` | `balcony` | yes/no as 1/0 |
+| `hasElevator` | `lift` | yes/no as 1/0 |
+| `centreDistance` | from `lat`/`lon` | km to the city centre; reference points for Maribor and Ljubljana to be fixed when scoring |
+| `collegeDistance` | from `lat`/`lon` | km to the nearest college (OSM); same |
+
+City is not a feature: the model predicts rent per m² relative to the city's median (medians from the training split only), and estimated rent = predicted ratio × city median per m² × size.
+
+**Coverage limits that matter for transfer.** The dataset only has 25 to 150 m² and 1 to 6 rooms. Several Slovenian validation listings are smaller than 25 m², where a tree model can only extrapolate flat. Ground floors are missing (missing floors are most common in low buildings), hence the floor mapping above.
+
+**Results** on the in-country test split (7,565 listings):
+
+| Run | Model | MAE (PLN/month) | MAPE |
+| --- | --- | --- | --- |
+| Baseline | city median per m² × size | 741 | 19.6 % |
+| Comparison | `HistGradientBoostingRegressor`, defaults, seed 42 | 543 | 14.4 % |
+| Best effort | same, learning rate 0.05, 400 iterations, 63 leaves; chosen by 5-fold CV on the training split among 5 settings | 512 | 13.8 % |
+| #7 score (Maribor, Ljubljana) | comparison and best-effort models | pending until the #7 set is complete | |
+
+The split is random by listing, so an apartment relisted under a new `id` can appear in both train and test; in-country errors may be slightly optimistic.
