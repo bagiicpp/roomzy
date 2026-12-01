@@ -3,11 +3,14 @@ import pandas as pd
 import pytest
 
 from ml.poland import (
+    CITY_CENTRES,
     city_medians,
     clean,
+    distance_km,
     features,
     load_rent,
     relative_target,
+    slovenian_features,
     to_rent,
 )
 
@@ -71,3 +74,31 @@ def test_features_encode_yes_no_as_numbers():
     x = features(df)
     assert x.loc[0, "hasBalcony"] == 1.0
     assert np.isnan(x.loc[0, "hasElevator"])
+
+
+def test_distance_km_between_the_two_city_centres():
+    # Maribor to Ljubljana is about 100 km as the crow flies.
+    km = distance_km(*CITY_CENTRES["Maribor"], CITY_CENTRES["Ljubljana"])
+    assert 95 < km < 105
+
+
+def test_slovenian_features_maps_ground_floor_and_unknowns_to_missing():
+    base = {
+        "city": "Maribor",
+        "size_m2": "40",
+        "rooms": "2",
+        "floor": "0",
+        "building_floors": "",
+        "year_built": "1970",
+        "balcony": "yes",
+        "lift": "no",
+        "lat": str(CITY_CENTRES["Maribor"][0]),
+        "lon": str(CITY_CENTRES["Maribor"][1]),
+    }
+    x = slovenian_features([base])
+    assert np.isnan(x.loc[0, "floor"])
+    assert np.isnan(x.loc[0, "floorCount"])
+    assert x.loc[0, "hasBalcony"] == 1.0
+    assert x.loc[0, "hasElevator"] == 0.0
+    assert x.loc[0, "centreDistance"] == pytest.approx(0.0)
+    assert 0 < x.loc[0, "collegeDistance"] < 2

@@ -105,8 +105,8 @@ Data spike, 2026-12-01. Code: `ml/poland.py`, run with `uv run python -m ml.pola
 | `buildYear` | `year_built` | |
 | `hasBalcony` | `balcony` | yes/no as 1/0 |
 | `hasElevator` | `lift` | yes/no as 1/0 |
-| `centreDistance` | from `lat`/`lon` | km to the city centre; reference points for Maribor and Ljubljana to be fixed when scoring |
-| `collegeDistance` | from `lat`/`lon` | km to the nearest college (OSM); same |
+| `centreDistance` | from `lat`/`lon` | km to Glavni trg 1 (Maribor) or Prešernov trg 1 (Ljubljana) |
+| `collegeDistance` | from `lat`/`lon` | km to the nearest faculty building of UM or UL (6 and 7 addresses, listed in `ml/poland.py`) |
 
 City is not a feature: the model predicts rent per m² relative to the city's median (medians from the training split only), and estimated rent = predicted ratio × city median per m² × size.
 
@@ -119,6 +119,14 @@ City is not a feature: the model predicts rent per m² relative to the city's me
 | Baseline | city median per m² × size | 741 | 19.6 % |
 | Comparison | `HistGradientBoostingRegressor`, defaults, seed 42 | 543 | 14.4 % |
 | Best effort | same, learning rate 0.05, 400 iterations, 63 leaves; chosen by 5-fold CV on the training split among 5 settings | 512 | 13.8 % |
-| #7 score (Maribor, Ljubljana) | comparison and best-effort models | pending until the #7 set is complete | |
 
 The split is random by listing, so an apartment relisted under a new `id` can appear in both train and test; in-country errors may be slightly optimistic.
+
+**Score on the Slovenian validation listings (#7)**, 30 listings, estimated rent = predicted ratio × UIRS city median per m² × size. Reference points geocoded from the GURS address register.
+
+| City (n) | Baseline MAE (EUR/month) | Comparison MAE | Best-effort MAE |
+| --- | --- | --- | --- |
+| Maribor (20) | 127 (20.5 %) | 101 (16.4 %) | 105 (17.1 %) |
+| Ljubljana (10) | 115 (15.6 %) | 103 (15.3 %) | 131 (17.9 %) |
+
+The Poland model beats the median baseline in Maribor and roughly ties it in Ljubljana with default settings. The tuned model, better in Poland, is worse here, and worse than the baseline in Ljubljana. With 10 to 20 listings per city these differences are a few listings' worth, so read them as "transfers somewhat, not reliably".

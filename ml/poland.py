@@ -18,6 +18,8 @@ import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.model_selection import KFold, train_test_split
 
+from ml import evaluate
+
 DATA_DIR = Path(__file__).parent / "data" / "poland"
 SEED = 42  # shared with the Germany spike (#8)
 TEST_SIZE = 0.2
@@ -35,6 +37,33 @@ FEATURES = [
     "centreDistance",  # km to city centre, from lat/lon
     "collegeDistance",  # km to nearest college, from lat/lon
 ]
+
+# Reference points (lat, lon) for the distance features of the Slovenian
+# listings, geocoded from the GURS address register (house numbers).
+CITY_CENTRES = {
+    "Maribor": (46.557458, 15.644248),  # Glavni trg 1
+    "Ljubljana": (46.051366, 14.505633),  # Prešernov trg 1
+}
+# Faculty buildings of the city's university (UM, UL), from their statutes.
+COLLEGES = {
+    "Maribor": [
+        (46.562063, 15.623446),  # Koroška cesta 46 (FERI)
+        (46.561018, 15.633451),  # Smetanova ulica 17 (FS, FGPA, FKKT)
+        (46.562346, 15.653332),  # Razlagova ulica 14 (EPF)
+        (46.563625, 15.624103),  # Koroška cesta 160 (FF, PEF, FNM)
+        (46.562785, 15.644167),  # Mladinska ulica 9 (PF)
+        (46.554897, 15.646904),  # Taborska ulica 8 (MF)
+    ],
+    "Ljubljana": [
+        (46.050381, 14.468477),  # Večna pot 113 (FRI, FKKT)
+        (46.049365, 14.474586),  # Jamnikarjeva ulica 101 (BF)
+        (46.074227, 14.513664),  # Kardeljeva ploščad 5 (FDV)
+        (46.073933, 14.516819),  # Kardeljeva ploščad 17 (EF)
+        (46.047557, 14.496609),  # Aškerčeva cesta 2 (FF)
+        (46.042559, 14.489535),  # Jadranska ulica 19 (FMF)
+        (46.050916, 14.518159),  # Vrazov trg 2 (MF)
+    ],
+}
 
 BEST_EFFORT_CANDIDATES = {
     "hgb_default": {},
@@ -105,6 +134,54 @@ def fit_and_score(train: pd.DataFrame, test: pd.DataFrame, params: dict) -> dict
     }
 
 
+def distance_km(lat: float, lon: float, point: tuple[float, float]) -> float:
+    """Great-circle distance in km."""
+    lat1, lon1, lat2, lon2 = map(np.radians, (lat, lon, *point))
+    a = (
+        np.sin((lat2 - lat1) / 2) ** 2
+        + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
+    )
+    return float(6371 * 2 * np.arcsin(np.sqrt(a)))
+
+
+def slovenian_features(listings: list[dict[str, str]]) -> pd.DataFrame:
+    """The #7 listings in the Poland feature columns; unknown values are NaN."""
+
+    def num(value: str) -> float:
+        return float(value) if value else np.nan
+
+    rows = []
+    for listing in listings:
+        lat, lon, city = num(listing["lat"]), num(listing["lon"]), listing["city"]
+        floor = num(listing["floor"])
+        rows.append(
+            {
+                "squareMeters": num(listing["size_m2"]),
+                "rooms": num(listing["rooms"]),
+                "floor": np.nan if floor == 0 else floor,
+                "floorCount": num(listing["building_floors"]),
+                "buildYear": num(listing["year_built"]),
+                "hasBalcony": listing["balcony"],
+                "hasElevator": listing["lift"],
+                "centreDistance": distance_km(lat, lon, CITY_CENTRES[city]),
+                "collegeDistance": min(
+                    distance_km(lat, lon, college) for college in COLLEGES[city]
+                ),
+            }
+        )
+    return features(pd.DataFrame(rows, columns=FEATURES))
+
+
+def score_slovenia(model, listings: list[dict[str, str]]) -> dict:
+    """Score a fitted model on the #7 listings with the shared scoring."""
+    x = slovenian_features(listings)
+    medians = x.index.map(
+        lambda i: evaluate.CITY_MEDIAN_EUR_PER_M2[listings[i]["city"]]
+    )
+    estimate = model.predict(x) * medians.to_numpy() * x["squareMeters"].to_numpy()
+    return evaluate.score(listings, list(estimate))
+
+
 def cross_validate(train: pd.DataFrame, params: dict, folds: int = 5) -> float:
     """Mean rent MAE over K folds of the training set."""
     kfold = KFold(n_splits=folds, shuffle=True, random_state=SEED)
@@ -140,6 +217,17 @@ def main() -> None:
         f"  chosen: {chosen}; test MAE {best['mae']:.0f} PLN/month"
         f" (MAPE {best['mape']:.1%})"
     )
+
+    listings = evaluate.load_listings()
+    print(f"\nSlovenian validation listings (#7), {len(listings)} listings, EUR/month:")
+    for name, run in (("comparison", comparison), ("best effort", best)):
+        for city, r in score_slovenia(run["model"], listings).items():
+            print(
+                f"  {name:12s} {city:10s} n={r['n']:2d}"
+                f" MAE {r['mae_eur']:.0f} (MAPE {r['mape']:.1%})"
+                f" vs baseline {r['baseline_mae_eur']:.0f}"
+                f" (MAPE {r['baseline_mape']:.1%})"
+            )
 
 
 if __name__ == "__main__":
