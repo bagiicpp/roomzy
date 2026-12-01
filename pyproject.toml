@@ -5,6 +5,8 @@ description = "Roomzy backend and machine learning"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.0",
+    "pandas>=3.1.2",
+    "scikit-learn>=1.9.1",
     "uvicorn>=0.54.0",
 ]
 
@@ -20,4 +22,4 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-testpaths = ["backend/tests"]
+testpaths = ["backend/tests", "ml/tests"]

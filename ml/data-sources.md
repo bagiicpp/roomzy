@@ -1,0 +1,132 @@
+# Rental data sources
+
+Candidate training datasets for the rent model, compared on the shared criteria from CONTEXT.md decision 2: **rows in coverage** (Maribor, Ljubljana), **rent definition**, **features**, **licence**, **recency**.
+
+The ETN spike (#3) and this alternatives spike (#4) are evaluated separately; the final choice is made together and logged in CONTEXT.md.
+
+## Alternatives to ETN (issue #4)
+
+Researched 2026-11-19 and 2026-11-20. Legal notes are our reading of public texts, not legal advice.
+
+### Summary
+
+| Candidate | Rows in coverage | Rent definition | Licence / terms | Status |
+| --- | --- | --- | --- | --- |
+| nepremicnine.net extract **with Meganet's permission** | Large: Meganet supplies ~15,000 ads/month (all types) to Banka Slovenije | Asking rent | Contract / written permission | **Best listing source.** Ask (see "Permission routes"). |
+| Own student rent survey | Whatever we collect; likely low hundreds | Contracted rent paid | Ours, with participant consent | **Fully in our control.** Small. |
+| ADP housing survey 2024 microdata | Unknown, small (national sample of adults) | Rent paid (to verify) | ADP terms: CC BY 4.0 for a stated purpose, after registration | Validation / benchmark only |
+| GURS registers (cadastre, addresses, generalized values) | Every building part (features, no rents) | n/a | CC BY 4.0 | **Use for features** with any rent source |
+| SURS rent index (also Eurostat/OECD) | 0, national index | Actual rents (CPI component) | Public statistics | Time adjustment only |
+| Podčrto 2024 Ljubljana ad collection | 1,595 apartment ads (Ljubljana only) | Asking rent | Not published | Ask only if other routes fail |
+| Kaggle / GitHub / theses | No usable rental dataset found | n/a | Scraped data or none published | No |
+| Scraping portals ourselves | n/a | Asking rent | Terms forbid robots and copying | No |
+
+### Official and open sources
+
+**ETN (context for #3).** Rental records are published as yearly national archives (`ETN_SLO_<year>_NP.zip`, 2013 onwards), which the open-source SREO project downloads and parses. Their quality is the problem: GURS told RTV SLO in February 2026 that it has not run rental-price analyses for three years because of false reports and declared rents far below actual ones. Najemniški SOS likewise found advertised Ljubljana rents to be on average more than twice the rents recorded by GURS. Only leases of at least six months are recorded, and rentals between private persons arrive once a year via FURS. A 2025 proposal to make landlords report directly through eDavki is not in the law as of the July 2026 consolidated text (the July 2026 amendment, ZMVN-1D, only extends a transition period for social benefits), so better ETN rental data should not be expected soon.
+
+**GURS registers as features.** The real estate cadastre and the register of spatial units are free under CC BY 4.0, including via WFS services. The valuation register adds a generalized market value for each building part, plus value zones and value levels (e.g. level 5 of 10) that encode location quality; its data are public apart from personal data of natural persons and a few protected items. These can be joined to any rent source to supply year built, floor, size and a strong location signal, and the app could use the same registers to geocode addresses. (Bulk download of valuation data through JGP still to be confirmed.)
+
+**SURS / Eurostat / OECD.** National rent indices only (no per-apartment rows). Useful to bring rents from different years to the same price level.
+
+**ADP housing survey 2024.** *Stanovanjska oskrba v Sloveniji, 2024* (FDV and Urbanistični inštitut, fieldwork 19 March to 10 June 2024, probability sample of adult residents) is archived at the Slovenian Social Science Data Archive (ADP). ADP's terms (as on its 2005 housing survey) are CC BY 4.0, with data delivered only for the purpose stated at registration. We could not open the study page (bot protection), so the rent variable, location detail and the number of renters in Ljubljana and Maribor are unverified; the renter subsample is likely small. Best use: a benchmark of contracted rents to check the model against.
+
+### Listing portals
+
+**nepremicnine.net** (Meganet d.o.o.): terms forbid robots, automated queries and copying listings into another product; any commercial use needs an agreement with Meganet. An open-source tracker that scraped the portal from June 2023 to April 2025 reports that the portal now blocks its scraper.
+
+**nepremicnine.siol.net**: terms forbid copying listing content. **bolha.com** and **mojikvadrati.com**: terms not found; robots.txt for all portals could not be retrieved from our tools.
+
+**HousingAnywhere** has Ljubljana listings, but its API is for landlords and property managers to publish inventory, not for data access, and its listings skew to furnished mid-term rentals for international students.
+
+**Volume.** Outside Ljubljana, only Slovenian Istria and the wider Maribor and Celje areas had around 100 apartments on offer at the time of a Najemniški SOS count; Podčrto collected 1,595 Ljubljana apartment ads over 3.5 months in 2024. A Maribor training set from listings therefore needs months of history, not a single snapshot.
+
+**Legal position.** ZASP art. 57.a allows text and data mining of lawfully accessed works and voids conflicting contract terms, but not where the rightholder has expressly reserved its rights (the portal's robot ban arguably is one). Whether freely available web content counts as lawfully accessed is unsettled (European Commission closed a complaint on this in April 2025 without action). The sui generis database right is a separate, unresolved question, and listings can contain personal data (GDPR). Archived copies (Wayback Machine, Common Crawl) and scraped datasets on GitHub do not change who holds these rights.
+
+### Permission routes
+
+**Meganet data request (recommended).** Meganet already provides ad-level data from nepremicnine.net to Banka Slovenije under a contract: sale and rental ads with ad ID, dates, advertised price, private or agency seller (anonymized), region, municipality, neighbourhood, year built, renovation and floor area, about 15,000 ads per month, with ad-level history retained back to 2018. A non-commercial request for rental ads in Maribor and Ljubljana (historical, no personal data) is therefore a type of release they have done before. Ask for: the fields above, the period available, permitted use (course project, model trained on it, no redistribution of raw rows), and attribution.
+
+**Podčrto / EDJNet.** Their 2024 Ljubljana collection (1,595 apartment and 59 house ads, 3 April to 21 July 2024, fields incl. rent, size, rooms, district, seller type) was not published, and its source portals are not named. Redistribution rights are unclear; only worth asking if Meganet declines.
+
+**Real estate agencies.** Agencies know realized (contracted) rents for deals they broker. An agency or the GZS chamber for real estate business might share anonymized deal records for a student project. Unproven; low effort to ask.
+
+### Collecting our own data
+
+A short anonymous survey (e.g. on 1ka.si) for students and young tenants in Maribor and Ljubljana: monthly rent paid, whether utilities are included, size, rooms, street or neighbourhood, floor, year built (or "don't know"), furnished, contract start year. No names or contacts, which keeps GDPR exposure minimal. This gives contracted rents, which listings cannot, and is a genuine "data collection" step for the course. Caution: a University of Maribor student project survey on renting in autumn 2025 received only 71 responses, so distribution through student organisations and faculties is essential. Joined with GURS register features, a few hundred rows can support a simple, well-regularized model and honest evaluation.
+
+### Options for the joint decision
+
+1. **Now, in parallel:** #3 evaluates ETN with strict quality filters; we send the Meganet request; we prepare the survey as a complement or fallback.
+2. **Features regardless of target source:** GURS registers (and OSM for amenities), so the model is not limited to what one source records.
+3. **If Meganet agrees:** train on listings (asking rent) and use ETN, the survey and the ADP benchmark to check how far asking rents sit above paid rents.
+4. **If Meganet declines and ETN is unusable:** train on the survey plus whatever ETN rows survive filtering, and narrow coverage (likely Ljubljana first, contradicting decision 1), as TECHNICAL-DESIGN.md requires rather than training on unvalidated data.
+
+### Sources
+
+- [nepremicnine.net terms of use](https://www.nepremicnine.net/pogoji-uporabe.html) and [legal notice](https://www.nepremicnine.net/pravno-pojasnilo.html)
+- [nepremicnine.siol.net terms](https://nepremicnine.siol.net/page/splosni-pogoji)
+- [Banka Slovenije: use of advertised real-estate prices for research (21 Jan 2024)](https://www.bsi.si/storage/uploads/a52264b9-bc17-4ab8-9103-dd9c7538b48d/Uporaba-javnih-podatkov-o-ogla%C5%A1evanih-cenah-nepremi%C4%8Dnin-za-raziskovalne-namene.pdf)
+- [RTV SLO, 9 Feb 2026: GURS on rental data quality](https://www.rtvslo.si/n/771991)
+- [Svet24: Najemniški SOS on advertised vs GURS rents](https://svet24.si/novice/slovenija/mnozicno-vrednotenje-nepremicnin-oddajanje-nadzor-financna-uprava-1831696)
+- [RTV SLO: Najemniški SOS listing analysis](https://www.rtvslo.si/n/721995)
+- [Podčrto: Who can afford to rent in the Slovenian capital?](https://podcrto.si/housing-who-can-afford-to-rent-in-the-slovenian-capital/)
+- [e-prostor: real estate market (ETN reporting, JGP access)](https://www.e-prostor.gov.si/podrocja/trg-in-vrednosti-nepremicnin/trg-nepremicnin/)
+- [GURS general terms of use (CC BY 4.0)](https://www.e-prostor.gov.si/fileadmin/struktura/EGP/preberi_me.pdf) and [WFS services metadata](https://eprostor.gov.si/imps/srv/api/records/8f427833-d5bf-49fd-ae9e-1106eb63e901)
+- [GURS valuation register brochure (value zones and levels)](https://www.e-prostor.gov.si/fileadmin/Podrocja/Trg_vrednosti_nep/Posplosene_vrednosti/202601_Brosura_Evidenca_vrednotenja.docx) and [GURS letter on public valuation data](https://www.gov.si/assets/organi-v-sestavi/GURS/Novice/2019/Dopis_Izracun_vrednosti_spremembe_podatkov.pdf)
+- [ZMVN-1 consolidated text (PISRS)](https://pisrs.si/Pis.web/pregledPredpisa?id=ZAKO7124), [ZMVN-1D](https://pisrs.si/pregledPredpisa?id=ZAKO9495), [2025 draft on rental reporting (Žurnal24)](https://www.zurnal24.si/pod-streho/nepremicnine/novo-obvezno-porocanje-obcanov-sicer-sledijo-globe-443661)
+- [ADP: Housing provision in Slovenia, 2024](https://www.adp.fdv.uni-lj.si/en/raziskave/stanovanjska-oskrba-v-sloveniji-2024-druzboslovna-anketa-o-stanju-in-trendih) and [ADP licence example (Housing survey 2005)](https://b2find.eudat.eu/dataset/3379ae02-7811-5c14-a363-dbdd1e37b76e)
+- [UM ŠI:UM report on renting, Dec 2025](https://www.fnm.um.si/wp-content/uploads/2026/01/00_Koncno-porocilo_SI_UM_dec-2025_FIN-verzija.pdf)
+- [ZASP art. 57.a](https://www.racunovodstvo.net/zakonodaja/zasp/57a-clen) and [Slovenian TDM exceptions and content available online](https://mitar.tnode.com/post/slovenian-tdm-exceptions-and-content-available-online/)
+- [HousingAnywhere API announcement](https://housinganywhere.com/opening-up-the-rental-market-with-the-new-housinganywhere-api)
+- GitHub: [matkopolo/SREO (ETN rental archives)](https://github.com/matkopolo/SREO---Slovenian-real-estate-observer), [JanDolenc/nepremicnine-sledilnik](https://github.com/JanDolenc/nepremicnine-sledilnik), [FilipCvetko/nepremicnine](https://github.com/FilipCvetko/nepremicnine)
+- [Slovenia rent inflation (SURS data)](https://tradingeconomics.com/slovenia/rent-inflation) and [OECD rent price index for Slovenia](https://statisticsoftheworld.com/series/OECD.HOUSING.RENT.IX.Q/slovenia)
+
+## Poland: apartment-prices-in-poland (issue #9)
+
+Data spike, 2026-12-01. Code: `ml/poland.py`, run with `uv run python -m ml.poland`.
+
+**Source and licence.** [Apartment Prices in Poland](https://www.kaggle.com/datasets/krzysztofjamroz/apartment-prices-in-poland) (Krzysztof Jamroz): monthly snapshots of sale and rent offers from local listing websites in the 15 largest Polish cities, extended with OpenStreetMap distances to points of interest. Licence: Apache 2.0 according to the Kaggle page, as recorded in #9. Download it from Kaggle (account needed) and put the eight `apartments_rent_pl_YYYY_MM.csv` files in `ml/data/poland/`; raw data stays out of Git.
+
+**Rows.** 70,847 rows in the eight monthly rent files (Nov 2023 to Jun 2024), 37,941 unique listings after keeping each `id` once at its latest month (5,060 listings changed price between months). Cleaning removes 116 listings priced below 40 % of their city median per m², 110 of them a block of Katowice errors at about 11 PLN/m², leaving **37,825**. Warsaw is 39 % of them, Kraków 20 %, Wrocław 10 %. Split 80/20 with seed 42: 30,260 train, 7,565 test.
+
+**Rent definition.** `price` is the advertised monthly rent in PLN. The dataset description does not say whether it includes the administrative fee (czynsz). Polish listings normally show the czynsz separately from the headline rent, so we treat `price` as excluding it, which matches our definition. Unverified.
+
+**Recency.** Asking rents from November 2023 to June 2024.
+
+**Features**, mapped to the #7 columns:
+
+| Poland | #7 column | Note |
+| --- | --- | --- |
+| `squareMeters` | `size_m2` | |
+| `rooms` | `rooms` | |
+| `floor` | `floor` | ground floor appears to be stored as missing: map Slovenian floor 0 to missing |
+| `floorCount` | `building_floors` | |
+| `buildYear` | `year_built` | |
+| `hasBalcony` | `balcony` | yes/no as 1/0 |
+| `hasElevator` | `lift` | yes/no as 1/0 |
+| `centreDistance` | from `lat`/`lon` | km to Glavni trg 1 (Maribor) or Prešernov trg 1 (Ljubljana) |
+| `collegeDistance` | from `lat`/`lon` | km to the nearest faculty building of UM or UL (6 and 7 addresses, listed in `ml/poland.py`) |
+
+City is not a feature: the model predicts rent per m² relative to the city's median (medians from the training split only), and estimated rent = predicted ratio × city median per m² × size.
+
+**Coverage limits that matter for transfer.** The dataset only has 25 to 150 m² and 1 to 6 rooms. Several Slovenian validation listings are smaller than 25 m², where a tree model can only extrapolate flat. Ground floors are missing (missing floors are most common in low buildings), hence the floor mapping above.
+
+**Results** on the in-country test split (7,565 listings):
+
+| Run | Model | MAE (PLN/month) | MAPE |
+| --- | --- | --- | --- |
+| Baseline | city median per m² × size | 741 | 19.6 % |
+| Comparison | `HistGradientBoostingRegressor`, defaults, seed 42 | 543 | 14.4 % |
+| Best effort | same, learning rate 0.05, 400 iterations, 63 leaves; chosen by 5-fold CV on the training split among 5 settings | 512 | 13.8 % |
+
+The split is random by listing, so an apartment relisted under a new `id` can appear in both train and test; in-country errors may be slightly optimistic.
+
+**Score on the Slovenian validation listings (#7)**, 30 listings, estimated rent = predicted ratio × UIRS city median per m² × size. Reference points geocoded from the GURS address register.
+
+| City (n) | Baseline MAE (EUR/month) | Comparison MAE | Best-effort MAE |
+| --- | --- | --- | --- |
+| Maribor (20) | 127 (20.5 %) | 101 (16.4 %) | 105 (17.1 %) |
+| Ljubljana (10) | 115 (15.6 %) | 103 (15.3 %) | 131 (17.9 %) |
+
+The Poland model beats the median baseline in Maribor and roughly ties it in Ljubljana with default settings. The tuned model, better in Poland, is worse here, and worse than the baseline in Ljubljana. With 10 to 20 listings per city these differences are a few listings' worth, so read them as "transfers somewhat, not reliably".
