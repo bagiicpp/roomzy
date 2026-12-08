@@ -130,3 +130,48 @@ The split is random by listing, so an apartment relisted under a new `id` can ap
 | Ljubljana (10) | 115 (15.6 %) | 103 (15.3 %) | 131 (17.9 %) |
 
 The Poland model beats the median baseline in Maribor and roughly ties it in Ljubljana with default settings. The tuned model, better in Poland, is worse here, and worse than the baseline in Ljubljana. With 10 to 20 listings per city these differences are a few listings' worth, so read them as "transfers somewhat, not reliably".
+
+## Germany: immo_data (issue #8)
+
+Data spike, 2026-12-08. Code: `ml/germany.py`, run with `uv run python -m ml.germany`.
+
+**Source and licence.** [Apartment rental offers in Germany](https://www.kaggle.com/datasets/corrieaar/apartment-rental-offers-in-germany) (corrieaar): rental offers scraped from ImmoScout24. Licence: research purposes only, as recorded in #8. Download it from Kaggle (account needed) and put `immo_data.csv` in `ml/data/germany/`; raw data stays out of Git.
+
+**Rows.** 268,850 rows, all with a unique `scoutId` (the dedup before the split removes nothing). Cleaning removes 153 listings with no positive rent or size, 208 priced below 40 % of their city (`regio2`) median per m², and 159 above 4× it (typing errors such as 9,999,999 EUR), leaving **268,330** in 419 cities. Split 80/20 with seed 42: 214,664 train, 53,666 test; every test city also appears in train.
+
+**Rent definition.** Target is `baseRent`, the rent without the service charge (`serviceCharge`, Nebenkosten) or heating, which matches our definition (EUR/month excluding utilities). Already in EUR.
+
+**Recency.** Four scrapes: September 2018, May 2019, October 2019 and February 2020.
+
+**Features**, mapped to the #7 columns (renamed on load to the Poland names, so both datasets share column names for #10):
+
+| Germany | #7 column | Note |
+| --- | --- | --- |
+| `livingSpace` | `size_m2` | |
+| `noRooms` | `rooms` | |
+| `floor` | `floor` | ground floor is 0, as in #7 (no remapping needed) |
+| `numberOfFloors` | `building_floors` | 36 % missing |
+| `yearConstructed` | `year_built` | 21 % missing |
+| `balcony` | `balcony` | boolean as 1/0 |
+| `lift` | `lift` | boolean as 1/0 |
+
+**Location is dropped.** The dataset has no coordinates, only postcode, district (`regio3`) and street for some listings. None of these say anything about a Slovenian address, so there are no distance features (unlike Poland). City is not a feature either: the model predicts rent per m² relative to the city median (medians from the training split only), and estimated rent = predicted ratio × city median per m² × size.
+
+**Coverage limits that matter for transfer.** Sizes span 21 to 180 m² between the 1st and 99th percentile, and 1.8 % of listings are under 25 m². That is better than Poland's 25 m² floor, but small studios are still rare.
+
+**Results** on the in-country test split (53,666 listings):
+
+| Run | Model | MAE (EUR/month) | MAPE |
+| --- | --- | --- | --- |
+| Baseline | city median per m² × size | 125 | 17.7 % |
+| Comparison | `HistGradientBoostingRegressor`, defaults, seed 42 | 110 | 15.9 % |
+| Best effort | same, `loss="absolute_error"`, 400 iterations; chosen by 5-fold CV on the training split among the same 5 settings as Poland (CV MAE 107 to 109) | 108 | 15.2 % |
+
+**Score on the Slovenian validation listings (#7)**, 30 listings, estimated rent = predicted ratio × UIRS city median per m² × size.
+
+| City (n) | Baseline MAE (EUR/month) | Comparison MAE | Best-effort MAE |
+| --- | --- | --- | --- |
+| Maribor (20) | 127 (20.5 %) | 86 (16.1 %) | 95 (17.9 %) |
+| Ljubljana (10) | 115 (15.6 %) | 105 (25.5 %) | 96 (23.7 %) |
+
+The Germany model clearly beats the median baseline in Maribor (86 vs 127 EUR), and it does better than the Poland comparison run there (101). In Ljubljana the MAE is slightly below the baseline but the MAPE is much worse. One listing causes this: a 16 m² studio at 250 EUR that the model estimates at 646 EUR (158 % error). Without it, the Ljubljana errors are 1 to 25 %. As with Poland, tuning that helps in-country does not reliably help here. With 10 to 20 listings per city, read this as "transfers to Maribor, inconclusive for Ljubljana".

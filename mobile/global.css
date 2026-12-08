@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Light: documentation/design/foundations.png. Dark: derived from the same hues
+   (not in the design yet), every text pair checked at WCAG AA contrast. */
+@layer base {
+  :root {
+    --background: 43 28% 95.1%;
+    --foreground: 223 13.7% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 223 13.7% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 223 13.7% 10%;
+    --primary: 16 58.6% 44.5%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 42 23.8% 91.8%;
+    --secondary-foreground: 223 13.7% 10%;
+    --muted: 42 23.8% 91.8%;
+    --muted-foreground: 222 6.5% 39.4%;
+    --accent: 19 55.6% 91.2%;
+    --accent-foreground: 223 13.7% 10%;
+    --destructive: 4 76.5% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 42 18.8% 86.5%;
+    --input: 42 18.8% 86.5%;
+    --ring: 16 58.6% 44.5%;
+  }
+
+  .dark:root {
+    --background: 30 10% 7.8%;
+    --foreground: 43 28% 95.1%;
+    --card: 30 10.7% 11%;
+    --card-foreground: 43 28% 95.1%;
+    --popover: 30 10.7% 11%;
+    --popover-foreground: 43 28% 95.1%;
+    --primary: 16 58.4% 55.7%;
+    --primary-foreground: 223 13.7% 10%;
+    --secondary: 30 10.5% 14.9%;
+    --secondary-foreground: 43 28% 95.1%;
+    --muted: 30 10.5% 14.9%;
+    --muted-foreground: 39 7.4% 63.1%;
+    --accent: 20 26.1% 18%;
+    --accent-foreground: 43 28% 95.1%;
+    --destructive: 7 72.2% 56.3%;
+    --destructive-foreground: 223 13.7% 10%;
+    --border: 30 10.2% 19.2%;
+    --input: 30 10.2% 19.2%;
+    --ring: 16 58.4% 55.7%;
+  }
+}
