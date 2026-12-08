@@ -8,7 +8,9 @@ import { Stack } from 'expo-router';
 import { ThemeProvider } from 'expo-router/react-navigation';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { useColorScheme } from 'nativewind';
+import { useEffect } from 'react';
 
 import { migrate } from '@/lib/database';
 import { NAV_THEME } from '@/lib/theme';
@@ -21,6 +23,12 @@ export default function RootLayout() {
     Geist_500Medium,
     Geist_600SemiBold,
   });
+
+  // Android shows the root view between screens during a back transition; it is white by default.
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(NAV_THEME[colorScheme].colors.background);
+  }, [colorScheme]);
+
   if (!fontsLoaded) return null;
 
   return (
