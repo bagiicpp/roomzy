@@ -1,0 +1,95 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+import { AMENITIES, type AmenityCode, type Preferences } from './preferences';
+
+/** Passed to SQLiteProvider's onInit: creates or upgrades the schema (ER-MODEL.md). */
+export async function migrate(db: SQLiteDatabase) {
+  await db.execAsync('PRAGMA foreign_keys = ON'); // per connection, not stored
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  if ((row?.user_version ?? 0) >= 1) return;
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.execAsync(`
+      CREATE TABLE preferences (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        revision INTEGER NOT NULL,
+        budget_cents INTEGER,
+        target_size_m2 REAL,
+        destination_label TEXT,
+        destination_latitude REAL,
+        destination_longitude REAL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE amenity (id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE);
+      CREATE TABLE preferred_amenity (
+        preferences_id INTEGER NOT NULL REFERENCES preferences(id) ON DELETE CASCADE,
+        amenity_id INTEGER NOT NULL REFERENCES amenity(id),
+        PRIMARY KEY (preferences_id, amenity_id)
+      );
+    `);
+    for (const { code } of AMENITIES) {
+      await txn.runAsync('INSERT INTO amenity (code) VALUES (?)', code);
+    }
+    await txn.execAsync('PRAGMA user_version = 1');
+  });
+}
+
+type PreferencesRow = {
+  budget_cents: number | null;
+  target_size_m2: number | null;
+  destination_label: string | null;
+  destination_latitude: number | null;
+  destination_longitude: number | null;
+};
+
+/** The single preferences profile; everything unset if never saved. */
+export async function getPreferences(db: SQLiteDatabase): Promise<Preferences> {
+  const row = await db.getFirstAsync<PreferencesRow>('SELECT * FROM preferences WHERE id = 1');
+  const amenities = await db.getAllAsync<{ code: AmenityCode }>(
+    `SELECT a.code FROM preferred_amenity p JOIN amenity a ON a.id = p.amenity_id
+     WHERE p.preferences_id = 1`,
+  );
+  const destination =
+    row?.destination_label && row.destination_latitude !== null && row.destination_longitude !== null
+      ? {
+          label: row.destination_label,
+          latitude: row.destination_latitude,
+          longitude: row.destination_longitude,
+        }
+      : null;
+  return {
+    budgetCents: row?.budget_cents ?? null,
+    targetSizeM2: row?.target_size_m2 ?? null,
+    destination,
+    amenities: amenities.map((a) => a.code),
+  };
+}
+
+/** Saves the profile and increments its revision, in one transaction. */
+export async function savePreferences(db: SQLiteDatabase, p: Preferences) {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
+      `INSERT INTO preferences (id, revision, budget_cents, target_size_m2, destination_label,
+         destination_latitude, destination_longitude, updated_at)
+       VALUES (1, 1, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET revision = revision + 1,
+         budget_cents = excluded.budget_cents, target_size_m2 = excluded.target_size_m2,
+         destination_label = excluded.destination_label,
+         destination_latitude = excluded.destination_latitude,
+         destination_longitude = excluded.destination_longitude,
+         updated_at = excluded.updated_at`,
+      p.budgetCents,
+      p.targetSizeM2,
+      p.destination?.label ?? null,
+      p.destination?.latitude ?? null,
+      p.destination?.longitude ?? null,
+      new Date().toISOString(),
+    );
+    await txn.runAsync('DELETE FROM preferred_amenity WHERE preferences_id = 1');
+    for (const code of p.amenities) {
+      await txn.runAsync(
+        'INSERT INTO preferred_amenity (preferences_id, amenity_id) SELECT 1, id FROM amenity WHERE code = ?',
+        code,
+      );
+    }
+  });
+}
