@@ -175,3 +175,37 @@ Data spike, 2026-12-08. Code: `ml/germany.py`, run with `uv run python -m ml.ger
 | Ljubljana (10) | 115 (15.6 %) | 105 (25.5 %) | 96 (23.7 %) |
 
 The Germany model clearly beats the median baseline in Maribor (86 vs 127 EUR), and it does better than the Poland comparison run there (101). In Ljubljana the MAE is slightly below the baseline but the MAPE is much worse. One listing causes this: a 16 m² studio at 250 EUR that the model estimates at 646 EUR (158 % error). Without it, the Ljubljana errors are 1 to 25 %. As with Poland, tuning that helps in-country does not reliably help here. With 10 to 20 listings per city, read this as "transfers to Maribor, inconclusive for Ljubljana".
+
+## Germany + Poland combined (issue #10)
+
+Run 2026-12-08. Code: `ml/combined.py`, run with `uv run python -m ml.combined` (needs both datasets). Same cleaning and same 80/20 splits (seed 42) as #8 and #9; the single-country rows below reproduce those sections exactly.
+
+**Ensemble.** Average of the Germany and Poland models' estimated rents. Scored on #7 only: the two models use different features, so there is no shared in-country test set.
+
+**Pooled.** One `HistGradientBoostingRegressor` on both training splits. Features are the union (the Poland list; German rows have no distances, left empty) plus `country`. Target is rent per m² relative to the city median, medians per country from its training split. **Size gap** (214,664 DE vs 30,260 PL training rows): no subsampling; sample weights give each country the same total weight. A Slovenian listing is neither country, so it is predicted once as DE and once as PL (each with that country's feature encoding) and the two are averaged. Best effort is chosen by 5-fold CV on the training splits among the same 5 settings as #8 and #9, scored by the mean of the two countries' MAPE (MAE mixes PLN and EUR): `loss="absolute_error"`, 400 iterations (CV 14.5 %, others 14.9 to 15.2 %). The single-country best-effort settings are the ones #8 and #9 chose.
+
+**In-country test MAE** (MAPE in brackets):
+
+| Run | Germany (EUR) | Poland (PLN) | Pooled on DE (EUR) | Pooled on PL (PLN) |
+| --- | --- | --- | --- | --- |
+| Baseline | 125 (17.7 %) | 741 (19.6 %) | | |
+| Comparison | 110 (15.9 %) | 543 (14.4 %) | 111 (16.0 %) | 548 (14.5 %) |
+| Best effort | 108 (15.2 %) | 512 (13.8 %) | 109 (15.4 %) | 529 (13.5 %) |
+
+**Score on the Slovenian validation listings (#7)**, EUR/month (MAPE in brackets); "All" is the 30-listing mean.
+
+| Model | Run | Maribor (20) | Ljubljana (10) | All (30) |
+| --- | --- | --- | --- | --- |
+| Median baseline | | 127 (20.5 %) | 115 (15.6 %) | 123 |
+| Germany | comparison | 86 (16.1 %) | 105 (25.5 %) | 92 |
+| Germany | best effort | 95 (17.9 %) | 96 (23.7 %) | 95 |
+| Poland | comparison | 101 (16.4 %) | 103 (15.3 %) | 102 |
+| Poland | best effort | 105 (17.1 %) | 131 (17.9 %) | 114 |
+| Ensemble | comparison | 89 (15.4 %) | 91 (19.2 %) | 90 |
+| Ensemble | best effort | 93 (16.5 %) | 110 (20.5 %) | 99 |
+| Pooled | comparison | 82 (14.7 %) | 96 (21.4 %) | 87 |
+| Pooled | best effort | 88 (15.6 %) | 103 (19.9 %) | 93 |
+
+Pooling costs almost nothing in-country (within 1 to 3 % of each single model). On #7 the pooled model has the lowest MAE in both runs, but it is within 5 EUR of Germany alone overall, a gap of one or two listings with 30 listings. Ensemble and pooled do not clearly beat Germany alone; all Germany-containing models beat Poland alone and the median baseline in Maribor. Ljubljana MAPE stays above the baseline for every model that uses Germany, driven by the 16 m² studio noted in #8.
+
+**Chosen setup:** pooled DE + PL (CONTEXT.md decision 6).
