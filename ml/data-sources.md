@@ -209,3 +209,38 @@ Run 2026-12-08. Code: `ml/combined.py`, run with `uv run python -m ml.combined` 
 Pooling costs almost nothing in-country (within 1 to 3 % of each single model). On #7 the pooled model has the lowest MAE in both runs, but it is within 5 EUR of Germany alone overall, a gap of one or two listings with 30 listings. Ensemble and pooled do not clearly beat Germany alone; all Germany-containing models beat Poland alone and the median baseline in Maribor. Ljubljana MAPE stays above the baseline for every model that uses Germany, driven by the 16 m² studio noted in #8.
 
 **Chosen setup:** pooled DE + PL (CONTEXT.md decision 6).
+
+## Re-score on 60 validation listings (issue #16)
+
+#16 grew `ml/validation_listings.csv` from 30 to 60 listings (30 per city, see PR #17). The #10 models were re-fit with `uv run python -m ml.combined` (same data, splits and settings; the in-country test MAEs match #10 exactly) and scored on all 60.
+
+**Score on the validation listings**, MAE in EUR/month (MAPE in brackets); "All" is the 60-listing mean, next to the 30-listing value from #10.
+
+| Model | Run | Maribor (30) | Ljubljana (30) | All (60) | All (30, #10) |
+| --- | --- | --- | --- | --- | --- |
+| Median baseline | | 115 (18.4 %) | 144 (19.7 %) | 129 | 123 |
+| Germany | comparison | 84 (14.6 %) | 101 (14.5 %) | 93 | 92 |
+| Germany | best effort | 92 (16.2 %) | 92 (13.0 %) | 92 | 95 |
+| Poland | comparison | 102 (15.9 %) | 94 (12.2 %) | 98 | 102 |
+| Poland | best effort | 105 (16.5 %) | 102 (12.9 %) | 104 | 114 |
+| Ensemble | comparison | 89 (14.4 %) | 76 (10.9 %) | 82 | 90 |
+| Ensemble | best effort | 92 (15.3 %) | 86 (11.7 %) | 89 | 99 |
+| Pooled | comparison | 80 (13.5 %) | 79 (11.3 %) | 79 | 87 |
+| Pooled | best effort | 89 (14.8 %) | 83 (11.2 %) | 86 | 93 |
+
+**Paired bootstrap.** Per-listing absolute errors of the pooled model minus those of each other model, resampled 10,000 times with replacement within each city (30 + 30, seed 42). Negative means pooled is better.
+
+| Run | Pooled minus | Mean (EUR) | 95 % CI | P(pooled not better) | Pooled better on |
+| --- | --- | --- | --- | --- | --- |
+| Comparison | Germany | −13.4 | −25.0 to −2.3 | 0.008 | 34/60 |
+| Comparison | Poland | −18.8 | −33.7 to −3.5 | 0.007 | 40/60 |
+| Comparison | Ensemble | −3.0 | −9.2 to +2.7 | 0.155 | 38/60 |
+| Comparison | Baseline | −50.0 | −67.9 to −32.6 | < 0.001 | 46/60 |
+| Best effort | Germany | −5.9 | −19.5 to +7.0 | 0.192 | 32/60 |
+| Best effort | Poland | −17.5 | −32.0 to −3.2 | 0.007 | 40/60 |
+| Best effort | Ensemble | −2.8 | −8.6 to +2.9 | 0.175 | 33/60 |
+| Best effort | Baseline | −43.3 | −60.4 to −27.0 | < 0.001 | 46/60 |
+
+The pooled model is still the lowest MAE in both runs. In the comparison run it now beats Germany alone by 13 EUR, a gap the bootstrap puts clearly below zero; in the best-effort run the gap (6 EUR) is still within noise. Pooled beats Poland alone and the median baseline in both runs. Pooled vs ensemble (about 3 EUR) cannot be told apart. With 30 Ljubljana listings, every model now beats the baseline there on MAE and MAPE; the 16 m² studio from #8 no longer dominates. As in #8 to #10, the in-country tuned settings score worse here than the defaults.
+
+This supports decision 6 (pooled DE + PL), with the ensemble as an equal alternative on this evidence.
