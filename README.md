@@ -26,6 +26,11 @@ The application uses a custom-trained machine learning model to estimate rental 
 
 Under development as part of the **RVIR 2026/2027** university course.
 
+## Working Context
+
+- [CONTEXT.md](CONTEXT.md): conventions, ownership and decision log. Source of truth; wins over `documentation/`.
+- [GLOSSARY.md](GLOSSARY.md): domain terms.
+
 ## Draft Documentation
 
 The following documents describe the proposed first version and are awaiting team review. They describe planned behavior, not completed implementation.
