@@ -34,9 +34,9 @@ Members: `bagiicpp`, `JovanObr`.
 | 3 | API contract (`backend/schemas.py` ↔ `mobile/src/lib/api.ts`) is written after the dataset is chosen. Changing it needs a PR approved by both. | Model inputs depend on the data. |
 | 4 | ML split by feature family + model family on a shared, fixed train/test split and metric (MAE EUR/month vs median baseline). | Equal ML ownership; no one waits on the other. |
 | 5 | `documentation/` is course-facing; CONTEXT.md is what we work from. | One source of truth. |
+| 6 | Dataset (closes 2): one pooled model on Germany immo_data + Poland apartments_rent_pl, with a `country` feature and equal total weight per country; Slovenian listings predicted as both countries and averaged. | Lowest #7 MAE (87 EUR vs 92 Germany alone, within noise on 30 listings) at no in-country cost, and keeps Poland's distance features. See `ml/data-sources.md` (#10). |
 
 ## Open questions
 
-- Which dataset (decision 2).
 - Who owns which feature/model family (after dataset choice).
 - One model vs per-city model.
