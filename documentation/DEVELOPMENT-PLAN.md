@@ -1,6 +1,6 @@
 # Roomzy: Development Plan and Milestone Checklist
 
-Status: Draft for team review. Owners, GitHub issue links, and later course deadlines have not been confirmed.
+Status: Draft for team review. Ownership and deadlines follow [CONTEXT.md](../CONTEXT.md); GitHub issue links have not been confirmed.
 
 ## Current evidence
 
@@ -10,7 +10,7 @@ Repository access, remote issues, project fields, and workflow runs have not bee
 
 ## Planning milestone
 
-The assignment deadline is **20 November 2026 at 08:00**, using the course's stated time. The assistant reviews repository state at the deadline; later documentation does not replace timely completion.
+There are no fixed deadlines; this is a ~10-week project. See [CONTEXT.md](../CONTEXT.md).
 
 | Requirement | Planned evidence | Draft status / remaining action |
 | --- | --- | --- |
@@ -20,9 +20,9 @@ The assignment deadline is **20 November 2026 at 08:00**, using the course's sta
 | Initial data model, architecture, technologies | [Technical design](TECHNICAL-DESIGN.md) | Draft ready; data source, providers, and scoring rules remain open. |
 | Initial repository structure | Component folders and documentation | Documentation structure drafted; application structure still to establish. |
 | Team and assistant added | Repository access settings | Confirm invitations have been accepted and access works. |
-| README and documentation folder | Root README links and `documentation/` | Prepared locally; review and push before the deadline. |
+| README and documentation folder | Root README links and `documentation/` | Prepared locally; review and push. |
 | Initial assigned, prioritized issues | GitHub Issues linked to the Project | Create or verify issues using the backlog below. |
-| Development plan and responsibilities | This document and issue assignments | Replace role placeholders with team members and agree on dates. |
+| Development plan and responsibilities | This document, [CONTEXT.md](../CONTEXT.md) and issue assignments | Ownership is recorded in CONTEXT.md. |
 | Working initial GitHub Actions | Workflow file and successful run on GitHub | Still to implement and verify. |
 
 ## Proposed repository structure
@@ -41,15 +41,7 @@ Only the README and documentation are included in this draft. Create component d
 
 ## Responsibilities
 
-Roles describe work areas, not an assumed team size. One member may own several roles. Replace every TBD with a real team member before finalizing the plan and assign actual GitHub accounts to issues.
-
-| Work area | Accountable member | Responsibility |
-| --- | --- | --- |
-| Coordination and documentation | TBD | Confirm scope, maintain the Project, check milestone completeness, and consolidate documentation. |
-| Mobile and prototype | TBD | Refine screens, implement navigation and forms, and implement local saving and comparison. |
-| Backend and location | TBD | Define the API, validate requests, integrate location services, and handle partial results. |
-| Data and ML | TBD | Obtain suitable data, prepare the training pipeline, evaluate models, and document limitations. |
-| CI and integration | TBD | Maintain checks and verify the complete mobile-to-backend journey. |
+Team ownership is maintained in [CONTEXT.md](../CONTEXT.md#team-and-ownership), which wins over this document. Per-task assignments live on the GitHub Issues.
 
 ## Initial GitHub issue backlog
 
@@ -74,11 +66,11 @@ Each row is an issue draft. Create it with the stated description, assign a team
 
 ## Development stages
 
-Only the planning deadline was supplied. Dates for later stages must follow the remaining course milestones and team availability.
+There are no fixed deadlines (see [CONTEXT.md](../CONTEXT.md)); stages follow team availability.
 
 | Stage | Deliverable | Dependencies / exit criteria | Target |
 | --- | --- | --- | --- |
-| 1. Planning and repository setup | Reviewed design, prototype, assigned issues, access, and initial working CI. | Planning milestone checklist complete and available on GitHub. | Before 20 November 2026, 08:00 |
+| 1. Planning and repository setup | Reviewed design, prototype, assigned issues, access, and initial working CI. | Planning milestone checklist complete and available on GitHub. | TBD |
 | 2. Data and contract validation | Usable data source, model input schema, scoring specification, and API examples. | Data supports the selected rent definition and geography; scope revised if necessary. | TBD |
 | 3. First complete analysis | Mobile entry calls FastAPI and receives an evaluated model result. | Baseline evaluation recorded; invalid input and unavailable-model paths work. | TBD |
 | 4. Location, persistence, and explanation | Location details, local saves, comparison, and a supported explanation. | UC-01 through UC-05 work with consistent units and versions. | TBD |
@@ -101,4 +93,4 @@ This draft does not create a workflow or claim a successful run.
 - Replace owner and issue-link placeholders and agree on later dates where known.
 - Identify a plausible dataset and record the status honestly; keep unverified assumptions visible.
 - Verify repository access, actual Issues, initial structure, and a successful Actions run.
-- Review the final GitHub view of the Markdown and Mermaid diagrams, then ensure all approved material is pushed before the deadline.
+- Review the final GitHub view of the Markdown and Mermaid diagrams, then ensure all approved material is pushed.
