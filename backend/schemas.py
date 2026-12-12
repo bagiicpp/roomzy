@@ -1,0 +1,121 @@
+"""API contract between backend and mobile (issue #19, CONTEXT.md decision 3).
+
+Mirrored by `mobile/src/lib/api.ts`; changing it needs a PR approved by both.
+JSON fields are camelCase; money is integer EUR cents (rent per month,
+excluding utilities and deposits). A missing value is null, never 0.
+
+Endpoints:
+- `POST /analyze`: AnalyzeRequest -> AnalyzeResponse (one whole Analysis)
+- `GET /geocode?q=...`: list[GeocodeResult]
+- `GET /model`: ModelInfo
+"""
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
+
+# Must match AMENITIES in mobile/src/lib/preferences.ts.
+AmenityCode = Literal["balcony", "lift", "furnished", "parking"]
+ScoreComponentName = Literal["affordability", "size", "location", "amenities"]
+TravelMode = Literal["walk", "bike", "transit", "car"]
+EstimateUnavailableReason = Literal["outside_coverage", "model_unavailable"]
+ComponentUnavailableReason = Literal["preference_not_set", "data_unavailable"]
+
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+
+
+class Schema(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class Destination(Schema):
+    label: str
+    latitude: Latitude
+    longitude: Longitude
+
+
+class Apartment(Schema):
+    latitude: Latitude
+    longitude: Longitude
+    size_m2: float = Field(gt=0)
+    rooms: float = Field(gt=0)
+    floor: int | None = None
+    building_floors: int | None = Field(default=None, ge=1)
+    year_built: int | None = None
+    asking_rent_cents: int | None = Field(default=None, gt=0)
+    # Present (true), absent (false); a code left out is unknown.
+    # balcony and lift are model inputs.
+    amenities: dict[AmenityCode, bool] = {}
+
+
+class Preferences(Schema):
+    budget_cents: int | None = Field(default=None, gt=0)
+    target_size_m2: float | None = Field(default=None, gt=0)
+    destination: Destination | None = None
+    amenities: list[AmenityCode] = []
+
+
+class AnalyzeRequest(Schema):
+    apartment: Apartment
+    preferences: Preferences = Preferences()
+
+
+class ScoreComponent(Schema):
+    name: ScoreComponentName
+    value: float | None = Field(ge=0, le=10)  # null when unavailable
+    weight: float = Field(ge=0, le=1)
+    unavailable_reason: ComponentUnavailableReason | None = None
+
+
+class Suitability(Schema):
+    score: float | None = Field(ge=0, le=10)  # null when no component is available
+    components: list[ScoreComponent]
+
+
+class TravelTime(Schema):
+    mode: TravelMode
+    minutes: float = Field(ge=0)
+
+
+class NearbyService(Schema):
+    category: str
+    name: str | None
+    distance_m: float = Field(ge=0)
+
+
+class LocationResults(Schema):
+    # To the preferred destination; null until location lookups exist.
+    travel_times: list[TravelTime] | None
+    nearby_services: list[NearbyService] | None
+
+
+class AnalyzeResponse(Schema):
+    estimated_rent_cents: int | None
+    estimate_unavailable_reason: EstimateUnavailableReason | None
+    model_version: str | None  # null when the model is unavailable
+    # Asking minus estimated rent; null if either is missing.
+    rent_difference_cents: int | None
+    suitability: Suitability
+    location: LocationResults
+    analyzed_at: datetime
+
+
+class GeocodeResult(Schema):
+    label: str
+    latitude: Latitude
+    longitude: Longitude
+    city: str | None  # null outside coverage
+
+
+class FeatureImportance(Schema):
+    feature: str
+    importance: float
+
+
+class ModelInfo(Schema):
+    version: str
+    validation_mae_cents: int
+    feature_importance: list[FeatureImportance]
