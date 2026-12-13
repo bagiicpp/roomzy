@@ -22,6 +22,9 @@ ScoreComponentName = Literal["affordability", "size", "location", "amenities"]
 TravelMode = Literal["walk", "bike", "transit", "car"]
 EstimateUnavailableReason = Literal["outside_coverage", "model_unavailable"]
 ComponentUnavailableReason = Literal["preference_not_set", "data_unavailable"]
+ServiceCategory = Literal["grocery", "transit_stop", "pharmacy", "gym"]
+TravelTimesUnavailableReason = Literal["destination_not_set", "provider_unavailable"]
+NearbyServicesUnavailableReason = Literal["provider_unavailable"]
 
 Latitude = Annotated[float, Field(ge=-90, le=90)]
 Longitude = Annotated[float, Field(ge=-180, le=180)]
@@ -81,15 +84,22 @@ class TravelTime(Schema):
 
 
 class NearbyService(Schema):
-    category: str
-    name: str | None
-    distance_m: float = Field(ge=0)
+    # Within walking distance (1 km straight line) of the apartment.
+    category: ServiceCategory
+    count: int = Field(ge=0)
+    nearest_name: str | None  # null when count is 0 or the place has no name
+    nearest_distance_m: float | None = Field(ge=0)  # walking; null when count is 0
 
 
 class LocationResults(Schema):
-    # To the preferred destination; null until location lookups exist.
+    # To the preferred destination; null when unavailable, with the reason.
     travel_times: list[TravelTime] | None
+    travel_times_unavailable_reason: TravelTimesUnavailableReason | None = None
+    # One per category, always all four; null when unavailable, with the reason.
     nearby_services: list[NearbyService] | None
+    nearby_services_unavailable_reason: NearbyServicesUnavailableReason | None = None
+    # Data credits the app has to show next to these results.
+    attribution: list[str] = []
 
 
 class AnalyzeResponse(Schema):

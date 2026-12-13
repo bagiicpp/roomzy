@@ -3,12 +3,11 @@ from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 
-from backend import geocode, inference
+from backend import geocode, inference, location
 from backend.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
     GeocodeResult,
-    LocationResults,
     ModelInfo,
     Suitability,
 )
@@ -17,8 +16,9 @@ from backend.schemas import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.rent_model = inference.load()
-    with geocode.client() as http:
+    with geocode.client() as http, location.client() as location_http:
         app.state.geocode_client = http
+        app.state.location_client = location_http
         yield
 
 
@@ -36,6 +36,7 @@ def analyze(body: AnalyzeRequest, request: Request) -> AnalyzeResponse:
     apartment = body.apartment
     estimate, reason = inference.estimate_rent(model, apartment)
     asking = apartment.asking_rent_cents
+    destination = body.preferences.destination
     return AnalyzeResponse(
         estimated_rent_cents=estimate,
         estimate_unavailable_reason=reason,
@@ -44,7 +45,11 @@ def analyze(body: AnalyzeRequest, request: Request) -> AnalyzeResponse:
         if estimate is None or asking is None
         else asking - estimate,
         suitability=Suitability(score=None, components=[]),  # scoring is #22
-        location=LocationResults(travel_times=None, nearby_services=None),  # #28
+        location=location.lookup(
+            request.app.state.location_client,
+            (apartment.latitude, apartment.longitude),
+            (destination.latitude, destination.longitude) if destination else None,
+        ),
         analyzed_at=datetime.now(UTC),
     )
 

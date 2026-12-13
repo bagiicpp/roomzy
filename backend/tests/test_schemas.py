@@ -63,7 +63,44 @@ EXAMPLE_RESPONSE = {
             },
         ],
     },
-    "location": {"travelTimes": None, "nearbyServices": None},
+    "location": {
+        "travelTimes": [
+            {"mode": "walk", "minutes": 14},
+            {"mode": "bike", "minutes": 5},
+        ],
+        "travelTimesUnavailableReason": None,
+        "nearbyServices": [
+            {
+                "category": "grocery",
+                "count": 3,
+                "nearestName": "Spar",
+                "nearestDistanceM": 180,
+            },
+            {
+                "category": "transit_stop",
+                "count": 5,
+                "nearestName": None,
+                "nearestDistanceM": 90,
+            },
+            {
+                "category": "pharmacy",
+                "count": 1,
+                "nearestName": "Lekarna Tabor",
+                "nearestDistanceM": 650,
+            },
+            {
+                "category": "gym",
+                "count": 0,
+                "nearestName": None,
+                "nearestDistanceM": None,
+            },
+        ],
+        "nearbyServicesUnavailableReason": None,
+        "attribution": [
+            "(c) openrouteservice.org by HeiGIT",
+            "(c) OpenStreetMap contributors",
+        ],
+    },
     "analyzedAt": "2026-12-12T22:00:00Z",
 }
 
