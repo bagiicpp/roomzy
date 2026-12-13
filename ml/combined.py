@@ -14,6 +14,7 @@ Both use the same splits (seed 42) as the single-country spikes.
 
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.model_selection import KFold, train_test_split
 
@@ -36,15 +37,23 @@ def pooled_features(x: pd.DataFrame, country: str) -> pd.DataFrame:
     return x.reindex(columns=POOLED_FEATURES).assign(country=COUNTRY[country])
 
 
-def fit_pooled(train: dict[str, pd.DataFrame], params: dict):
-    """Fit one model on both countries; each country's rows sum to equal weight."""
+def fit_pooled(train: dict[str, pd.DataFrame], params: dict, estimator=None):
+    """Fit one model on both countries; each country's rows sum to equal weight.
+
+    `estimator` (an unfitted scikit-learn regressor) replaces the default
+    HistGradientBoostingRegressor(**params); used by ml/second_model.py (#36).
+    """
     medians = {c: poland.city_medians(df) for c, df in train.items()}
     x = pd.concat(
         [pooled_features(SINGLE[c].features(df), c) for c, df in train.items()]
     )
     y = pd.concat([poland.relative_target(df, medians[c]) for c, df in train.items()])
     weight = np.concatenate([np.full(len(df), 1 / len(df)) for df in train.values()])
-    model = HistGradientBoostingRegressor(random_state=SEED, **params)
+    model = (
+        clone(estimator)
+        if estimator is not None
+        else HistGradientBoostingRegressor(random_state=SEED, **params)
+    )
     model.fit(x, y, sample_weight=weight * len(weight) / len(train))
     return model, medians
 
@@ -65,7 +74,7 @@ def score_pooled(model, medians, test: dict[str, pd.DataFrame]) -> dict:
 
 
 def cross_validate_pooled(
-    train: dict[str, pd.DataFrame], params: dict, folds: int = 5
+    train: dict[str, pd.DataFrame], params: dict, folds: int = 5, estimator=None
 ) -> float:
     """Mean over K folds of the two countries' MAPE (MAE is in PLN vs EUR)."""
     kfold = KFold(n_splits=folds, shuffle=True, random_state=SEED)
@@ -74,7 +83,7 @@ def cross_validate_pooled(
     for k in range(folds):
         fit = {c: df.iloc[splits[c][k][0]] for c, df in train.items()}
         val = {c: df.iloc[splits[c][k][1]] for c, df in train.items()}
-        scores = score_pooled(*fit_pooled(fit, params), val)
+        scores = score_pooled(*fit_pooled(fit, params, estimator), val)
         mapes.append(np.mean([s["mape"] for s in scores.values()]))
     return float(np.mean(mapes))
 

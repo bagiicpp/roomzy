@@ -179,22 +179,34 @@ def test_overpass_failure_leaves_travel_times(handler):
     assert result.travel_times == TIMES
 
 
+def assert_services_without_distances(result):
+    by_category = {s.category: s for s in result.nearby_services}
+    assert [(c, s.count, s.nearest_name) for c, s in by_category.items()] == [
+        ("grocery", 2, "Spar"),
+        ("transit_stop", 1, None),
+        ("pharmacy", 1, "Lekarna"),
+        ("gym", 0, None),
+    ]
+    assert all(s.nearest_distance_m is None for s in by_category.values())
+    assert result.nearby_services_unavailable_reason is None
+
+
 @pytest.mark.parametrize("handler", [timing_out, failing, answering_html, unroutable])
-def test_ors_failure_makes_both_unavailable(handler):
+def test_ors_failure_keeps_services_without_distances(handler):
     result = run(Providers(ors=handler))
 
     assert result.travel_times is None
     assert result.travel_times_unavailable_reason == "provider_unavailable"
-    assert result.nearby_services is None
-    assert result.nearby_services_unavailable_reason == "provider_unavailable"
+    assert_services_without_distances(result)
 
 
-def test_missing_ors_key_is_unavailable_without_calling_ors(monkeypatch):
+def test_missing_ors_key_keeps_services_without_calling_ors(monkeypatch):
     monkeypatch.delenv(ORS_KEY_ENV)
     providers = Providers()
     result = run(providers)
 
     assert result.travel_times_unavailable_reason == "provider_unavailable"
+    assert_services_without_distances(result)
     assert providers.ors_requests() == []
 
 

@@ -33,5 +33,5 @@ One snapshot of results (estimated rent, suitability score, location results) fo
 _Avoid_: evaluation, report, result
 
 **Coverage**:
-The geographic area the model was trained to support (Maribor, and Ljubljana if data allows); outside it no estimated rent is given.
+The cities where Roomzy gives an estimated rent: Maribor and Ljubljana. Outside them no estimated rent is given.
 _Avoid_: region, supported area
