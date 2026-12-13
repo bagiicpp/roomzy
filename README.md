@@ -74,6 +74,8 @@ uv run uvicorn backend.main:app --reload   # serve the API at http://127.0.0.1:8
 uv run pytest                              # run the tests
 ```
 
+Travel times need a free [OpenRouteService](https://openrouteservice.org/dev/#/signup) key in the `ORS_API_KEY` environment variable; without it `POST /analyze` reports them as `provider_unavailable`.
+
 ## Goal
 
 Build an end-to-end machine learning system covering data collection, preprocessing, feature engineering, model training, evaluation, and deployment through a mobile application.

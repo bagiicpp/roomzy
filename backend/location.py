@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from backend.schemas import LocationResults, NearbyService, TravelTime
 from ml.poland import distance_km
 
 ORS_KEY_ENV = "ORS_API_KEY"
@@ -53,19 +54,13 @@ class Service:
     nearest_distance_m: float | None = None  # walking
 
 
-@dataclass
-class Location:
-    travel_minutes: dict[str, float] | None  # by travel mode
-    travel_times_unavailable_reason: str | None
-    services: list[Service] | None
-    services_unavailable_reason: str | None
-
-
 def client() -> httpx.Client:
     return httpx.Client(timeout=TIMEOUT_SECONDS)
 
 
-def lookup(http: httpx.Client, apartment: Point, destination: Point | None) -> Location:
+def lookup(
+    http: httpx.Client, apartment: Point, destination: Point | None
+) -> LocationResults:
     try:
         services, services_reason = nearby_services(http, apartment), None
     except ProviderUnavailable:
@@ -73,8 +68,8 @@ def lookup(http: httpx.Client, apartment: Point, destination: Point | None) -> L
         services, services_reason = None, "provider_unavailable"
     with_nearest = [s for s in services or [] if s.nearest]
 
-    minutes = None
-    minutes_reason = None if destination else "destination_not_set"
+    travel_times = None
+    travel_times_reason = None if destination else "destination_not_set"
     try:
         walk_to = ([destination] if destination else []) + [
             s.nearest.point for s in with_nearest
@@ -87,17 +82,32 @@ def lookup(http: httpx.Client, apartment: Point, destination: Point | None) -> L
                 service.nearest_distance_m = distance
         if destination:
             bike = matrix(http, "cycling-regular", apartment, [destination])
-            minutes = {
-                "walk": walk["durations"][0] / 60,
-                "bike": bike["durations"][0] / 60,
-            }
+            travel_times = [
+                TravelTime(mode="walk", minutes=walk["durations"][0] / 60),
+                TravelTime(mode="bike", minutes=bike["durations"][0] / 60),
+            ]
     except ProviderUnavailable:
         logger.warning("OpenRouteService unavailable", exc_info=True)
         if destination:
-            minutes_reason = "provider_unavailable"
+            travel_times_reason = "provider_unavailable"
         if with_nearest:
             services, services_reason = None, "provider_unavailable"
-    return Location(minutes, minutes_reason, services, services_reason)
+    return LocationResults(
+        travel_times=travel_times,
+        travel_times_unavailable_reason=travel_times_reason,
+        nearby_services=None if services is None else [result(s) for s in services],
+        nearby_services_unavailable_reason=services_reason,
+        attribution=ATTRIBUTION,
+    )
+
+
+def result(service: Service) -> NearbyService:
+    return NearbyService(
+        category=service.category,
+        count=service.count,
+        nearest_name=service.nearest.name if service.nearest else None,
+        nearest_distance_m=service.nearest_distance_m,
+    )
 
 
 def matrix(

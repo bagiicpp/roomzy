@@ -9,6 +9,9 @@ export type ScoreComponentName = 'affordability' | 'size' | 'location' | 'amenit
 export type TravelMode = 'walk' | 'bike' | 'transit' | 'car';
 export type EstimateUnavailableReason = 'outside_coverage' | 'model_unavailable';
 export type ComponentUnavailableReason = 'preference_not_set' | 'data_unavailable';
+export type ServiceCategory = 'grocery' | 'transit_stop' | 'pharmacy' | 'gym';
+export type TravelTimesUnavailableReason = 'destination_not_set' | 'provider_unavailable';
+export type NearbyServicesUnavailableReason = 'provider_unavailable';
 
 export type Apartment = {
   latitude: number;
@@ -49,12 +52,25 @@ export type Suitability = {
 };
 
 export type TravelTime = { mode: TravelMode; minutes: number };
-export type NearbyService = { category: string; name: string | null; distanceM: number };
+/** Within walking distance (1 km straight line) of the apartment. */
+export type NearbyService = {
+  category: ServiceCategory;
+  count: number;
+  /** Null when count is 0 or the place has no name. */
+  nearestName: string | null;
+  /** Walking distance; null when count is 0. */
+  nearestDistanceM: number | null;
+};
 
 export type LocationResults = {
-  /** To the preferred destination; null until location lookups exist. */
+  /** To the preferred destination; null when unavailable, with the reason. */
   travelTimes: TravelTime[] | null;
+  travelTimesUnavailableReason: TravelTimesUnavailableReason | null;
+  /** One per category, always all four; null when unavailable, with the reason. */
   nearbyServices: NearbyService[] | null;
+  nearbyServicesUnavailableReason: NearbyServicesUnavailableReason | null;
+  /** Data credits the app has to show next to these results. */
+  attribution: string[];
 };
 
 export type AnalyzeResponse = {
@@ -145,7 +161,21 @@ export const FIXTURES = {
         { name: 'amenities', value: 5, weight: 0.2, unavailableReason: null },
       ],
     },
-    location: { travelTimes: null, nearbyServices: null },
+    location: {
+      travelTimes: [
+        { mode: 'walk', minutes: 14 },
+        { mode: 'bike', minutes: 5 },
+      ],
+      travelTimesUnavailableReason: null,
+      nearbyServices: [
+        { category: 'grocery', count: 3, nearestName: 'Spar', nearestDistanceM: 180 },
+        { category: 'transit_stop', count: 5, nearestName: null, nearestDistanceM: 90 },
+        { category: 'pharmacy', count: 1, nearestName: 'Lekarna Tabor', nearestDistanceM: 650 },
+        { category: 'gym', count: 0, nearestName: null, nearestDistanceM: null },
+      ],
+      nearbyServicesUnavailableReason: null,
+      attribution: ['(c) openrouteservice.org by HeiGIT', '(c) OpenStreetMap contributors'],
+    },
     analyzedAt: '2026-12-12T22:00:00Z',
   },
   outsideCoverageResponse: {
@@ -162,7 +192,13 @@ export const FIXTURES = {
         { name: 'amenities', value: null, weight: 0.2, unavailableReason: 'preference_not_set' },
       ],
     },
-    location: { travelTimes: null, nearbyServices: null },
+    location: {
+      travelTimes: null,
+      travelTimesUnavailableReason: 'destination_not_set',
+      nearbyServices: null,
+      nearbyServicesUnavailableReason: 'provider_unavailable',
+      attribution: ['(c) openrouteservice.org by HeiGIT', '(c) OpenStreetMap contributors'],
+    },
     analyzedAt: '2026-12-12T22:00:00Z',
   },
   geocodeResults: [

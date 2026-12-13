@@ -3,9 +3,12 @@ from urllib.parse import parse_qs
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from backend import location
-from backend.location import ORS_KEY_ENV, Place, lookup
+from backend.location import ORS_KEY_ENV, lookup
+from backend.main import app
+from backend.schemas import TravelTime
 
 APARTMENT = (46.5598, 15.6385)
 FERI = (46.5591, 15.6381)
@@ -34,6 +37,7 @@ PHARMACY = {
     "tags": {"amenity": "pharmacy", "name": "Lekarna"},
 }
 BENCH = {"type": "node", "lat": 46.56, "lon": 15.64, "tags": {"amenity": "bench"}}
+TIMES = [TravelTime(mode="walk", minutes=12), TravelTime(mode="bike", minutes=4)]
 ELEMENTS = [SPAR, MERCATOR, BUS_STOP, PHARMACY, BENCH]
 
 
@@ -83,7 +87,7 @@ def test_walking_and_cycling_minutes_to_the_destination():
     providers = Providers()
     result = run(providers)
 
-    assert result.travel_minutes == {"walk": 12.0, "bike": 4.0}
+    assert result.travel_times == TIMES
     assert result.travel_times_unavailable_reason is None
     walk, bike = providers.ors_requests()
     assert walk.url.path == "/v2/matrix/foot-walking"
@@ -100,15 +104,15 @@ def test_services_are_counted_per_category_with_the_walking_distance_to_the_near
     providers = Providers()
     result = run(providers)
 
-    by_category = {s.category: s for s in result.services}
+    by_category = {s.category: s for s in result.nearby_services}
     assert list(by_category) == ["grocery", "transit_stop", "pharmacy", "gym"]
     grocery = by_category["grocery"]
     assert grocery.count == 2
-    assert grocery.nearest == Place("Spar", (46.5605, 15.6390))
+    assert grocery.nearest_name == "Spar"
     assert by_category["transit_stop"].count == 1
-    assert by_category["transit_stop"].nearest.name is None
+    assert by_category["transit_stop"].nearest_name is None
     assert by_category["gym"].count == 0
-    assert by_category["gym"].nearest is None
+    assert by_category["gym"].nearest_name is None
     assert by_category["gym"].nearest_distance_m is None
     # One walking call: the destination, then each category's nearest place.
     walk = json.loads(providers.ors_requests()[0].content)
@@ -136,9 +140,9 @@ def test_without_a_destination_travel_times_say_so_and_services_still_come():
     providers = Providers()
     result = run(providers, destination=None)
 
-    assert result.travel_minutes is None
+    assert result.travel_times is None
     assert result.travel_times_unavailable_reason == "destination_not_set"
-    assert result.services[0].nearest_distance_m == 900.0
+    assert result.nearby_services[0].nearest_distance_m == 900.0
     assert len(providers.ors_requests()) == 1  # walking only
 
 
@@ -146,7 +150,7 @@ def test_with_nothing_nearby_and_no_destination_ors_is_not_called():
     providers = Providers(elements=[])
     result = run(providers, destination=None)
 
-    assert [s.count for s in result.services] == [0, 0, 0, 0]
+    assert [s.count for s in result.nearby_services] == [0, 0, 0, 0]
     assert providers.ors_requests() == []
 
 
@@ -170,19 +174,19 @@ def unroutable(request):
 def test_overpass_failure_leaves_travel_times(handler):
     result = run(Providers(overpass=handler))
 
-    assert result.services is None
-    assert result.services_unavailable_reason == "provider_unavailable"
-    assert result.travel_minutes == {"walk": 12.0, "bike": 4.0}
+    assert result.nearby_services is None
+    assert result.nearby_services_unavailable_reason == "provider_unavailable"
+    assert result.travel_times == TIMES
 
 
 @pytest.mark.parametrize("handler", [timing_out, failing, answering_html, unroutable])
 def test_ors_failure_makes_both_unavailable(handler):
     result = run(Providers(ors=handler))
 
-    assert result.travel_minutes is None
+    assert result.travel_times is None
     assert result.travel_times_unavailable_reason == "provider_unavailable"
-    assert result.services is None
-    assert result.services_unavailable_reason == "provider_unavailable"
+    assert result.nearby_services is None
+    assert result.nearby_services_unavailable_reason == "provider_unavailable"
 
 
 def test_missing_ors_key_is_unavailable_without_calling_ors(monkeypatch):
@@ -195,5 +199,40 @@ def test_missing_ors_key_is_unavailable_without_calling_ors(monkeypatch):
 
 
 def test_attribution_names_both_providers():
-    assert any("openrouteservice" in a for a in location.ATTRIBUTION)
-    assert any("OpenStreetMap" in a for a in location.ATTRIBUTION)
+    attribution = run(Providers()).attribution
+
+    assert any("openrouteservice" in a for a in attribution)
+    assert any("OpenStreetMap" in a for a in attribution)
+
+
+def test_analyze_returns_location_results_in_camel_case(monkeypatch):
+    mocked = httpx.Client(transport=httpx.MockTransport(Providers()))
+    monkeypatch.setattr(location, "client", lambda: mocked)
+    body = {
+        "apartment": {
+            "latitude": APARTMENT[0],
+            "longitude": APARTMENT[1],
+            "sizeM2": 45,
+            "rooms": 2,
+        },
+        "preferences": {
+            "destination": {"label": "FERI", "latitude": FERI[0], "longitude": FERI[1]}
+        },
+    }
+    with TestClient(app) as client:
+        response = client.post("/analyze", json=body)
+
+    result = response.json()["location"]
+    assert result["travelTimes"] == [
+        {"mode": "walk", "minutes": 12.0},
+        {"mode": "bike", "minutes": 4.0},
+    ]
+    assert result["travelTimesUnavailableReason"] is None
+    assert result["nearbyServices"][0] == {
+        "category": "grocery",
+        "count": 2,
+        "nearestName": "Spar",
+        "nearestDistanceM": 901.0,
+    }
+    assert result["nearbyServicesUnavailableReason"] is None
+    assert result["attribution"] == location.ATTRIBUTION
