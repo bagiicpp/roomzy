@@ -58,7 +58,7 @@ export type NearbyService = {
   count: number;
   /** Null when count is 0 or the place has no name. */
   nearestName: string | null;
-  /** Walking distance; null when count is 0. */
+  /** Walking distance; null when count is 0 or the walking distance is unavailable. */
   nearestDistanceM: number | null;
 };
 

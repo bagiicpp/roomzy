@@ -88,7 +88,8 @@ class NearbyService(Schema):
     category: ServiceCategory
     count: int = Field(ge=0)
     nearest_name: str | None  # null when count is 0 or the place has no name
-    nearest_distance_m: float | None = Field(ge=0)  # walking; null when count is 0
+    # walking; null when count is 0 or the walking distance is unavailable
+    nearest_distance_m: float | None = Field(ge=0)
 
 
 class LocationResults(Schema):

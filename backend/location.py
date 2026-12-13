@@ -90,8 +90,6 @@ def lookup(
         logger.warning("OpenRouteService unavailable", exc_info=True)
         if destination:
             travel_times_reason = "provider_unavailable"
-        if with_nearest:
-            services, services_reason = None, "provider_unavailable"
     return LocationResults(
         travel_times=travel_times,
         travel_times_unavailable_reason=travel_times_reason,
