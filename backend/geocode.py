@@ -1,0 +1,62 @@
+"""Address autocomplete through Photon (issue #23).
+
+Photon is OSM-based and, unlike Nominatim, allows autocomplete. Proxying it
+here keeps the provider swappable in one place.
+"""
+
+import httpx
+
+from backend.inference import covered_city
+from backend.schemas import GeocodeResult
+
+PHOTON_URL = "https://photon.komoot.io/api/"
+TIMEOUT_SECONDS = 5.0
+LIMIT = 5
+# Results near Slovenia's centre rank first; others are still returned.
+SLOVENIA_CENTRE = (46.15, 14.99)
+# Photon serves OpenStreetMap data (ODbL), so the app has to show this.
+# ASCII, since it travels as a header and clients reject other bytes there.
+ATTRIBUTION = "(c) OpenStreetMap contributors"
+
+
+class GeocoderUnavailable(Exception):
+    """Photon timed out, failed or answered with something unusable."""
+
+
+def client() -> httpx.Client:
+    return httpx.Client(timeout=TIMEOUT_SECONDS)
+
+
+def search(http: httpx.Client, query: str) -> list[GeocodeResult]:
+    latitude, longitude = SLOVENIA_CENTRE
+    params = {"q": query, "limit": LIMIT, "lat": latitude, "lon": longitude}
+    try:
+        response = http.get(PHOTON_URL, params=params)
+        response.raise_for_status()
+        return [result(feature) for feature in response.json()["features"]]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+        raise GeocoderUnavailable from error
+
+
+def result(feature: dict) -> GeocodeResult:
+    longitude, latitude = feature["geometry"]["coordinates"]
+    return GeocodeResult(
+        label=label(feature["properties"]),
+        latitude=latitude,
+        longitude=longitude,
+        city=covered_city(latitude, longitude),
+    )
+
+
+def label(properties: dict) -> str:
+    """E.g. "Koroška cesta 46, Maribor", led by the place's name if it has one."""
+    street = " ".join(
+        part
+        for part in (properties.get("street"), properties.get("housenumber"))
+        if part
+    )
+    parts = []
+    for part in (properties.get("name"), street, properties.get("city")):
+        if part and part not in parts:
+            parts.append(part)
+    return ", ".join(parts)
