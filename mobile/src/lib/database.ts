@@ -9,6 +9,7 @@ export async function migrate(db: SQLiteDatabase) {
   const version = row?.user_version ?? 0;
   if (version < 1) await migrateToV1(db);
   if (version < 2) await migrateToV2(db);
+  if (version < 3) await migrateToV3(db);
 }
 
 async function migrateToV1(db: SQLiteDatabase) {
@@ -99,6 +100,22 @@ async function migrateToV2(db: SQLiteDatabase) {
         PRIMARY KEY (analysis_id, category)
       );
       PRAGMA user_version = 2;
+    `);
+  });
+}
+
+/** The explanation of an Analysis's estimated rent: base rent plus one row per feature group. */
+async function migrateToV3(db: SQLiteDatabase) {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.execAsync(`
+      ALTER TABLE analysis ADD COLUMN base_rent_cents INTEGER; -- null: no explanation
+      CREATE TABLE feature_contribution (
+        analysis_id INTEGER NOT NULL REFERENCES analysis(id) ON DELETE CASCADE,
+        feature TEXT NOT NULL,
+        contribution_cents INTEGER NOT NULL,
+        PRIMARY KEY (analysis_id, feature)
+      );
+      PRAGMA user_version = 3;
     `);
   });
 }

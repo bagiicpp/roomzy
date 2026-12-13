@@ -1,4 +1,4 @@
-// Saved apartments and their latest Analysis (schema version 2 in database.ts).
+// Saved apartments and their latest Analysis (schema version 3 in database.ts).
 // Writes use withTransactionAsync on the app connection, where foreign keys are on:
 // an exclusive transaction opens a new connection that would not cascade deletes.
 import type { SQLiteDatabase } from 'expo-sqlite';
@@ -44,8 +44,9 @@ async function insertAnalysis(
   const { lastInsertRowId: id } = await db.runAsync(
     `INSERT INTO analysis (apartment_id, preferences_revision, estimated_rent_cents,
        estimate_unavailable_reason, model_version, rent_difference_cents, suitability_score,
-       travel_times_unavailable_reason, nearby_services_unavailable_reason, attribution, analyzed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       travel_times_unavailable_reason, nearby_services_unavailable_reason, attribution, analyzed_at,
+       base_rent_cents)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     apartmentId,
     preferencesRevision,
     a.estimatedRentCents,
@@ -57,7 +58,16 @@ async function insertAnalysis(
     location.nearbyServicesUnavailableReason,
     JSON.stringify(location.attribution),
     a.analyzedAt,
+    a.explanation?.baseRentCents ?? null,
   );
+  for (const c of a.explanation?.contributions ?? []) {
+    await db.runAsync(
+      'INSERT INTO feature_contribution (analysis_id, feature, contribution_cents) VALUES (?, ?, ?)',
+      id,
+      c.feature,
+      c.contributionCents,
+    );
+  }
   for (const c of a.suitability.components) {
     await db.runAsync(
       'INSERT INTO score_component (analysis_id, name, value, weight, unavailable_reason) VALUES (?, ?, ?, ?, ?)',
@@ -193,6 +203,7 @@ export async function loadSaved(db: SQLiteDatabase, apartmentId: number): Promis
     nearby_services_unavailable_reason: NearbyServicesUnavailableReason | null;
     attribution: string;
     analyzed_at: string;
+    base_rent_cents: number | null;
   }>('SELECT * FROM analysis WHERE apartment_id = ?', apartmentId);
   if (!a || !n) return null;
 
@@ -207,6 +218,10 @@ export async function loadSaved(db: SQLiteDatabase, apartmentId: number): Promis
     weight: number;
     unavailable_reason: ComponentUnavailableReason | null;
   }>('SELECT * FROM score_component WHERE analysis_id = ? ORDER BY rowid', n.id);
+  const contributions = await db.getAllAsync<{ feature: string; contribution_cents: number }>(
+    'SELECT feature, contribution_cents FROM feature_contribution WHERE analysis_id = ? ORDER BY rowid',
+    n.id,
+  );
   const travelTimes = await db.getAllAsync<{ mode: TravelMode; minutes: number }>(
     'SELECT mode, minutes FROM travel_time WHERE analysis_id = ? ORDER BY rowid',
     n.id,
@@ -234,6 +249,16 @@ export async function loadSaved(db: SQLiteDatabase, apartmentId: number): Promis
     estimateUnavailableReason: n.estimate_unavailable_reason,
     modelVersion: n.model_version,
     rentDifferenceCents: n.rent_difference_cents,
+    explanation:
+      n.base_rent_cents == null
+        ? null
+        : {
+            baseRentCents: n.base_rent_cents,
+            contributions: contributions.map((c) => ({
+              feature: c.feature,
+              contributionCents: c.contribution_cents,
+            })),
+          },
     suitability: {
       score: n.suitability_score,
       components: components.map((c) => ({

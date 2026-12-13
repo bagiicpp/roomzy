@@ -73,6 +73,20 @@ export type LocationResults = {
   attribution: string[];
 };
 
+export type FeatureContribution = {
+  /** Human-readable group of model inputs, e.g. "Size". */
+  feature: string;
+  /** Signed: how much the group moved the estimate. */
+  contributionCents: number;
+};
+
+export type Explanation = {
+  /** The model's average estimate for an apartment of this size in this city. */
+  baseRentCents: number;
+  /** Every group, largest absolute contribution first. Always baseRentCents + sum(contributionCents) === estimatedRentCents exactly. */
+  contributions: FeatureContribution[];
+};
+
 export type AnalyzeResponse = {
   estimatedRentCents: number | null;
   estimateUnavailableReason: EstimateUnavailableReason | null;
@@ -80,6 +94,8 @@ export type AnalyzeResponse = {
   modelVersion: string | null;
   /** Asking minus estimated rent; null if either is missing. */
   rentDifferenceCents: number | null;
+  /** Null whenever estimatedRentCents is null. */
+  explanation: Explanation | null;
   suitability: Suitability;
   location: LocationResults;
   /** ISO 8601. */
@@ -152,6 +168,17 @@ export const FIXTURES = {
     estimateUnavailableReason: null,
     modelVersion: 'pooled-2026-12-08',
     rentDifferenceCents: 3000,
+    explanation: {
+      baseRentCents: 48000,
+      contributions: [
+        { feature: 'Location', contributionCents: 4500 },
+        { feature: 'Building age', contributionCents: -2500 },
+        { feature: 'Size', contributionCents: 1800 },
+        { feature: 'Balcony and lift', contributionCents: 1200 },
+        { feature: 'Floor', contributionCents: -600 },
+        { feature: 'Rooms', contributionCents: -400 },
+      ],
+    },
     suitability: {
       score: 5.5,
       components: [
@@ -183,6 +210,7 @@ export const FIXTURES = {
     estimateUnavailableReason: 'outside_coverage',
     modelVersion: 'pooled-2026-12-08',
     rentDifferenceCents: null,
+    explanation: null,
     suitability: {
       score: null,
       components: [

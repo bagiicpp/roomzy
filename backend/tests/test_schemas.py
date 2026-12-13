@@ -39,6 +39,17 @@ EXAMPLE_RESPONSE = {
     "estimateUnavailableReason": None,
     "modelVersion": "pooled-2026-12-08",
     "rentDifferenceCents": 3000,
+    "explanation": {
+        "baseRentCents": 48000,
+        "contributions": [
+            {"feature": "Location", "contributionCents": 4500},
+            {"feature": "Building age", "contributionCents": -2500},
+            {"feature": "Size", "contributionCents": 1800},
+            {"feature": "Balcony and lift", "contributionCents": 1200},
+            {"feature": "Floor", "contributionCents": -600},
+            {"feature": "Rooms", "contributionCents": -400},
+        ],
+    },
     "suitability": {
         "score": 5.5,
         "components": [

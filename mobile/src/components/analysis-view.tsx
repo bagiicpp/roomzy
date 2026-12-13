@@ -5,6 +5,7 @@ import type {
   Apartment,
   AnalyzeResponse,
   ComponentUnavailableReason,
+  Explanation,
   NearbyServicesUnavailableReason,
   ScoreComponentName,
   ServiceCategory,
@@ -45,11 +46,17 @@ const SERVICES_UNAVAILABLE: Record<NearbyServicesUnavailableReason, string> = {
 /** Whole euros per month; cents are not shown. */
 const euros = (cents: number) => `€${Math.round(cents / 100)}`;
 
+/** Whole signed euros, e.g. +€20 or −€56. */
+const signedEuros = (cents: number) => `${cents < 0 ? '−' : '+'}€${Math.round(Math.abs(cents) / 100)}`;
+
 function rentBadge(differenceCents: number): string {
   const diff = Math.round(Math.abs(differenceCents) / 100);
   if (diff === 0) return 'Asking rent matches the estimate';
   return `Asking rent is ${euros(Math.abs(differenceCents))} ${differenceCents > 0 ? 'above' : 'below'} estimate`;
 }
+
+const maxContribution = (e: Explanation) =>
+  Math.max(1, ...e.contributions.map((c) => Math.abs(c.contributionCents)));
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -68,7 +75,7 @@ export function AnalysisView({
   apartment: Apartment;
   analysis: AnalyzeResponse;
 }) {
-  const { suitability, location } = analysis;
+  const { suitability, location, explanation } = analysis;
   const estimateUnavailable =
     analysis.estimateUnavailableReason === 'outside_coverage'
       ? 'Roomzy only estimates rent in Maribor and Ljubljana.'
@@ -100,6 +107,38 @@ export function AnalysisView({
         )}
         <Text variant="muted">Excluding utilities and deposit.</Text>
       </Section>
+
+      {analysis.estimatedRentCents != null && explanation != null && (
+        <Section title="Why this estimate">
+          <Text variant="muted">
+            How each factor moved this apartment&apos;s estimated rent. This is not the suitability score.
+          </Text>
+          <View className="flex-row justify-between">
+            <Text>Typical rent for this size in this city</Text>
+            <Text>{euros(explanation.baseRentCents)}</Text>
+          </View>
+          {explanation.contributions.map((c) => (
+            <View key={c.feature} className="gap-1">
+              <View className="flex-row justify-between">
+                <Text>{c.feature}</Text>
+                <Text>{signedEuros(c.contributionCents)}</Text>
+              </View>
+              <View className="h-2 overflow-hidden rounded-full bg-muted">
+                <View
+                  className={`h-2 rounded-full ${c.contributionCents < 0 ? 'bg-destructive' : 'bg-primary'}`}
+                  style={{
+                    width: `${(Math.abs(c.contributionCents) / maxContribution(explanation)) * 100}%`,
+                  }}
+                />
+              </View>
+            </View>
+          ))}
+          <View className="flex-row justify-between border-t border-border pt-2">
+            <Text className="font-sans-semibold">Estimated rent</Text>
+            <Text className="font-sans-semibold">{euros(analysis.estimatedRentCents)} / mo</Text>
+          </View>
+        </Section>
+      )}
 
       <Section title="Suitability score">
         {suitability.score == null ? (

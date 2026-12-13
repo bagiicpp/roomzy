@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
 
 import { AnalysisView } from '@/components/analysis-view';
+import { ModelImportance } from '@/components/model-importance';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { analyze } from '@/lib/api';
@@ -77,6 +78,7 @@ export default function Apartment() {
         </View>
       )}
       <AnalysisView apartment={saved.apartment} analysis={saved.analysis} />
+      {saved.analysis.explanation && <ModelImportance />}
       <Button variant="outline" onPress={confirmDelete}>
         <Text>Delete</Text>
       </Button>

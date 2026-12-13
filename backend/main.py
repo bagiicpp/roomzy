@@ -48,6 +48,9 @@ def analyze(body: AnalyzeRequest, request: Request) -> AnalyzeResponse:
         rent_difference_cents=None
         if estimate is None or asking is None
         else asking - estimate,
+        explanation=None
+        if estimate is None
+        else inference.explain(model, apartment, estimate),
         suitability=scoring.suitability(apartment, body.preferences, results),
         location=results,
         analyzed_at=datetime.now(UTC),

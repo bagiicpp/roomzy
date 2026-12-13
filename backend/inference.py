@@ -15,8 +15,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import shap
 
-from backend.schemas import Apartment, EstimateUnavailableReason, FeatureImportance
+from backend.schemas import (
+    Apartment,
+    EstimateUnavailableReason,
+    Explanation,
+    FeatureContribution,
+    FeatureImportance,
+)
 from ml import evaluate, train
 from ml.combined import (
     COUNTRY,
@@ -32,6 +39,20 @@ MODEL_ENV = "ROOMZY_MODEL"
 # listings (#7) lie at most 3.4 km (Maribor) and 8.5 km (Ljubljana) from it.
 COVERAGE_RADIUS_KM = 10.0
 
+# Issue #33: the model inputs a student understands, grouped. `country` is not a
+# group: see `explain`.
+EXPLANATION_GROUPS = {
+    "squareMeters": "Size",
+    "rooms": "Rooms",
+    "floor": "Floor",
+    "floorCount": "Floor",
+    "buildYear": "Building age",
+    "hasBalcony": "Balcony and lift",
+    "hasElevator": "Balcony and lift",
+    "centreDistance": "Location",
+    "collegeDistance": "Location",
+}
+
 logger = logging.getLogger(__name__)
 
 
@@ -40,6 +61,7 @@ class RentModel:
     model: object
     metadata: dict
     feature_importance: list[FeatureImportance]
+    explainer: shap.TreeExplainer
 
     @property
     def version(self) -> str:
@@ -93,6 +115,47 @@ def estimate_rent(
         return None, "model_unavailable"
     rent_eur = train.estimate_rent_eur(model.model, [listing(apartment, city)])[0]
     return round(float(rent_eur) * 100), None
+
+
+def explain(model: RentModel, apartment: Apartment, estimate_cents: int) -> Explanation:
+    """Why the estimate is what it is: SHAP values of the pooled model, in EUR cents.
+
+    Like `estimate_rent`, the apartment is predicted as Germany and as Poland and
+    the two are averaged; SHAP values are additive and the steps after the model
+    are linear (x median x size), so the averaged values scale to EUR and, with
+    the base, add up to the estimate. The average `country` value has no meaning
+    for a student, so it is folded into the base.
+    """
+    city = covered_city(apartment.latitude, apartment.longitude)
+    listings = [listing(apartment, city)]
+    values = np.mean(
+        [
+            model.explainer.shap_values(
+                pooled_features(SINGLE[c].slovenian_features(listings), c)
+            )[0]
+            for c in COUNTRY
+        ],
+        axis=0,
+    )
+    by_feature = dict(zip(POOLED_FEATURES, values))
+    to_cents = evaluate.CITY_MEDIAN_EUR_PER_M2[city] * apartment.size_m2 * 100
+    base_cents = round(
+        (model.explainer.expected_value[0] + by_feature.pop("country")) * to_cents
+    )
+    groups: dict[str, float] = {}
+    for feature, value in by_feature.items():
+        group = EXPLANATION_GROUPS[feature]
+        groups[group] = groups.get(group, 0.0) + value * to_cents
+    ranked = sorted(groups.items(), key=lambda x: abs(x[1]), reverse=True)
+    contributions = [
+        FeatureContribution(feature=name, contribution_cents=round(cents))
+        for name, cents in ranked
+    ]
+    # The model's cent rounding goes into the largest item, so the sum is exact.
+    contributions[0].contribution_cents += (
+        estimate_cents - base_cents - sum(x.contribution_cents for x in contributions)
+    )
+    return Explanation(base_rent_cents=base_cents, contributions=contributions)
 
 
 def feature_importance(model, repeats: int = 5) -> list[FeatureImportance]:
@@ -152,7 +215,9 @@ def load(source: str | None = None) -> RentModel | None:
         else:
             directory = Path(source)
         model, metadata = train.load(directory)
-        rent_model = RentModel(model, metadata, feature_importance(model))
+        rent_model = RentModel(
+            model, metadata, feature_importance(model), shap.TreeExplainer(model)
+        )
     except Exception:
         logger.exception("rent model unavailable: could not load %s", source)
         return None

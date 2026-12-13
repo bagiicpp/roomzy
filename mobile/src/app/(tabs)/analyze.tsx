@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-nat
 
 import { AnalysisView } from '@/components/analysis-view';
 import { LocationPicker } from '@/components/location-picker';
+import { ModelImportance } from '@/components/model-importance';
 import { Stepper } from '@/components/stepper';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -115,6 +116,7 @@ export default function Analyze() {
           Analysis
         </Text>
         <AnalysisView apartment={shown.apartment} analysis={shown.analysis} />
+        {shown.analysis.explanation && <ModelImportance />}
         <Button onPress={save} disabled={saving || shown.saved}>
           <Text>{shown.saved ? 'Saved' : 'Save apartment'}</Text>
         </Button>

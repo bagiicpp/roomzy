@@ -103,12 +103,26 @@ class LocationResults(Schema):
     attribution: list[str] = []
 
 
+class FeatureContribution(Schema):
+    feature: str  # human-readable group of model inputs, e.g. "Size"
+    contribution_cents: int  # signed: how much the group moved the estimate
+
+
+class Explanation(Schema):
+    # The model's average estimate for an apartment of this size in this city.
+    base_rent_cents: int
+    # Every group, largest absolute contribution first. Always
+    # base_rent_cents + sum(contribution_cents) == estimated_rent_cents exactly.
+    contributions: list[FeatureContribution]
+
+
 class AnalyzeResponse(Schema):
     estimated_rent_cents: int | None
     estimate_unavailable_reason: EstimateUnavailableReason | None
     model_version: str | None  # null when the model is unavailable
     # Asking minus estimated rent; null if either is missing.
     rent_difference_cents: int | None
+    explanation: Explanation | None  # null whenever estimated_rent_cents is null
     suitability: Suitability
     location: LocationResults
     analyzed_at: datetime
