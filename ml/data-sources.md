@@ -281,3 +281,29 @@ Placeholder values (Germany has floor or floor count 999, 2090 as year built, 99
 **Result.** The building features do not help. In-country test MAE is unchanged (Germany within 0.1 EUR, Poland within noise); on the validation listings the comparison run is 1.2 EUR better and the best-effort run 0.8 EUR worse, both within the bootstrap CI and within fit-seed noise. Trees on the raw floor, floor count, year and rooms columns already capture these interactions.
 
 **Recommendation: don't adopt.** Keep `POOLED_FEATURES` (`ml/combined.py`) and the production artifact as they are; no retrain needed. If the validation set grows a lot and this is worth revisiting, the change would be extending `combined.pooled_features` (and so `POOLED_FEATURES` in `ml/train.py` metadata) with `building.add_building`, plus a new artifact from JovanObr.
+
+## Second model family (issue #36)
+
+Run 2026-12-13. Code: `ml/second_model.py`, run with `uv run python -m ml.second_model` (needs both datasets; about 2 minutes on 16 cores). Production model, artifact and `ml/train.py` are untouched.
+
+**Setup.** One alternative family: scikit-learn `RandomForestRegressor` (100 trees, `max_features=0.5`, seed 42), the cheapest competitive option and already a dependency. It uses exactly the pooled setup of #10: same cleaning, same 80/20 splits (seed 42), same production features (no #35 features), same target (rent per m² relative to the city median), same equal-weight-per-country sample weights, same DE + PL averaging for Slovenian listings; only the estimator changes (`fit_pooled(..., estimator=...)` in `ml/combined.py`). Light tuning on the training splits only: `min_samples_leaf` in 2, 5, 20, 50 by the same 5-fold CV and score as #10 (mean of DE and PL MAPE): 14.3 %, 14.5 %, 15.0 %, 15.3 %, so leaf 2 was chosen. The best value is at the edge of the grid (leaf 1 would be fully grown trees); not explored further. The validation listings were not used for any choice.
+
+**Comparison.** The production model is the pooled `HistGradientBoostingRegressor` with defaults (comparison run), fit on the 80 % training split like the forest, not the all-rows artifact. Its numbers reproduce #10 and #16 exactly.
+
+**In-country test MAE** (MAPE in brackets):
+
+| Model | Germany (EUR) | Poland (PLN) |
+| --- | --- | --- |
+| Gradient boosting (production) | 111 (16.0 %) | 548 (14.5 %) |
+| Random forest, leaf 2 | 108 (15.6 %) | 464 (12.7 %) |
+
+**Score on the 60 validation listings**, MAE in EUR/month (MAPE in brackets):
+
+| Model | Maribor (30) | Ljubljana (30) | All (60) |
+| --- | --- | --- | --- |
+| Gradient boosting (production) | 80 (13.5 %) | 79 (11.3 %) | 79 |
+| Random forest, leaf 2 | 85 (14.7 %) | 75 (11.0 %) | 80 |
+
+**Paired bootstrap** (per-listing absolute error of forest minus production, 10,000 resamples within each city, seed 42, `ml.building.paired_bootstrap` as in #35): mean +0.6 EUR, 95 % CI −6.5 to +7.7, P(forest not better) 0.555, forest better on 28 of 60. The CI includes 0: within noise.
+
+**Recommendation: keep gradient boosting.** On the Slovenian validation listings, the target we care about, the forest is indistinguishable from production (+0.6 EUR, within noise), so there is no case for retraining and republishing. The forest is better in-country, clearly in Poland (−15 % MAE) and slightly in Germany (−3 EUR), but that does not carry over to Slovenia. Treat the Poland gain with caution: the split is random by listing, so relisted apartments appear in both train and test (see #9), and a forest with 2-row leaves memorizes near-duplicates better than boosting does. A forest with that leaf size is also a much larger artifact than boosted trees (size not measured). The ensemble of the two families was not tried.
