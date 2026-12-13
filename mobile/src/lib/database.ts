@@ -6,7 +6,12 @@ import { AMENITIES, type AmenityCode, type Preferences } from './preferences';
 export async function migrate(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA foreign_keys = ON'); // per connection, not stored
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-  if ((row?.user_version ?? 0) >= 1) return;
+  const version = row?.user_version ?? 0;
+  if (version < 1) await migrateToV1(db);
+  if (version < 2) await migrateToV2(db);
+}
+
+async function migrateToV1(db: SQLiteDatabase) {
   await db.withExclusiveTransactionAsync(async (txn) => {
     await txn.execAsync(`
       CREATE TABLE preferences (
@@ -30,6 +35,71 @@ export async function migrate(db: SQLiteDatabase) {
       await txn.runAsync('INSERT INTO amenity (code) VALUES (?)', code);
     }
     await txn.execAsync('PRAGMA user_version = 1');
+  });
+}
+
+/** Saved apartments and their latest Analysis, shaped like the API contract. */
+async function migrateToV2(db: SQLiteDatabase) {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.execAsync(`
+      CREATE TABLE apartment (
+        id INTEGER PRIMARY KEY,
+        location_label TEXT NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        size_m2 REAL NOT NULL,
+        rooms REAL NOT NULL,
+        floor INTEGER,
+        building_floors INTEGER,
+        year_built INTEGER,
+        asking_rent_cents INTEGER,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE apartment_amenity (
+        apartment_id INTEGER NOT NULL REFERENCES apartment(id) ON DELETE CASCADE,
+        amenity_id INTEGER NOT NULL REFERENCES amenity(id),
+        availability TEXT NOT NULL CHECK (availability IN ('present', 'absent', 'unknown')),
+        PRIMARY KEY (apartment_id, amenity_id)
+      );
+      CREATE TABLE analysis (
+        id INTEGER PRIMARY KEY,
+        apartment_id INTEGER NOT NULL UNIQUE REFERENCES apartment(id) ON DELETE CASCADE,
+        preferences_revision INTEGER,
+        estimated_rent_cents INTEGER,
+        estimate_unavailable_reason TEXT,
+        model_version TEXT,
+        rent_difference_cents INTEGER,
+        suitability_score REAL,
+        travel_times_unavailable_reason TEXT,
+        nearby_services_unavailable_reason TEXT,
+        attribution TEXT NOT NULL, -- JSON array of strings
+        analyzed_at TEXT NOT NULL
+      );
+      CREATE TABLE score_component (
+        analysis_id INTEGER NOT NULL REFERENCES analysis(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        value REAL,
+        weight REAL NOT NULL,
+        unavailable_reason TEXT,
+        PRIMARY KEY (analysis_id, name)
+      );
+      CREATE TABLE travel_time (
+        analysis_id INTEGER NOT NULL REFERENCES analysis(id) ON DELETE CASCADE,
+        mode TEXT NOT NULL,
+        minutes REAL NOT NULL,
+        PRIMARY KEY (analysis_id, mode)
+      );
+      CREATE TABLE nearby_service (
+        analysis_id INTEGER NOT NULL REFERENCES analysis(id) ON DELETE CASCADE,
+        category TEXT NOT NULL,
+        count INTEGER NOT NULL,
+        nearest_name TEXT,
+        nearest_distance_m REAL,
+        PRIMARY KEY (analysis_id, category)
+      );
+      PRAGMA user_version = 2;
+    `);
   });
 }
 
@@ -62,6 +132,12 @@ export async function getPreferences(db: SQLiteDatabase): Promise<Preferences> {
     destination,
     amenities: amenities.map((a) => a.code),
   };
+}
+
+/** Revision of the saved preferences; null if never saved. */
+export async function getPreferencesRevision(db: SQLiteDatabase): Promise<number | null> {
+  const row = await db.getFirstAsync<{ revision: number }>('SELECT revision FROM preferences WHERE id = 1');
+  return row?.revision ?? null;
 }
 
 /** Saves the profile and increments its revision, in one transaction. */

@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { AnalysisView } from '@/components/analysis-view';
 import { LocationPicker } from '@/components/location-picker';
@@ -19,8 +19,9 @@ import {
   type ApartmentForm,
 } from '@/lib/apartment';
 import { analyze, type AnalyzeResponse, type Apartment } from '@/lib/api';
-import { getPreferences } from '@/lib/database';
+import { getPreferences, getPreferencesRevision } from '@/lib/database';
 import { AMENITIES, type AmenityCode } from '@/lib/preferences';
+import { saveApartment } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 
 // balcony and lift are model inputs: asked with "not sure", under "more details".
@@ -38,7 +39,14 @@ export default function Analyze() {
   const [formKey, setFormKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [shown, setShown] = useState<{ apartment: Apartment; analysis: AnalyzeResponse } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [shown, setShown] = useState<{
+    apartment: Apartment;
+    locationLabel: string;
+    analysis: AnalyzeResponse;
+    preferencesRevision: number | null;
+    saved: boolean;
+  } | null>(null);
 
   useEffect(() => {
     loadDraft().then(setForm);
@@ -69,14 +77,34 @@ export default function Analyze() {
     setLoading(true);
     try {
       const preferences = await getPreferences(db);
+      const preferencesRevision = await getPreferencesRevision(db);
       const analysis = await analyze({ apartment: result.value, preferences });
-      setShown({ apartment: result.value, analysis });
+      setShown({
+        apartment: result.value,
+        locationLabel: form!.location!.label,
+        analysis,
+        preferencesRevision,
+        saved: false,
+      });
       // Clear the stored draft but keep the form in state, so Edit still has the input.
       saveDraft(EMPTY_FORM);
     } catch {
       setFailed(true); // the draft stays, so the student can retry
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function save() {
+    if (!shown || saving) return;
+    setSaving(true);
+    try {
+      await saveApartment(db, shown.apartment, shown.locationLabel, shown.analysis, shown.preferencesRevision);
+      setShown({ ...shown, saved: true });
+    } catch {
+      Alert.alert('Could not save', 'The apartment was not saved. Try again.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -87,6 +115,9 @@ export default function Analyze() {
           Analysis
         </Text>
         <AnalysisView apartment={shown.apartment} analysis={shown.analysis} />
+        <Button onPress={save} disabled={saving || shown.saved}>
+          <Text>{shown.saved ? 'Saved' : 'Save apartment'}</Text>
+        </Button>
         <View className="flex-row gap-3">
           <Button variant="outline" className="flex-1" onPress={() => setShown(null)}>
             <Text>Edit</Text>
