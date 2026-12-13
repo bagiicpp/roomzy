@@ -76,6 +76,14 @@ uv run pytest                              # run the tests
 
 Travel times need a free [OpenRouteService](https://openrouteservice.org/dev/#/signup) key in the `ORS_API_KEY` environment variable; without it `POST /analyze` reports them as `provider_unavailable`.
 
+### Deployment
+
+The API runs on [Render](https://render.com) from `main`, built from the `Dockerfile` and configured by the `render.yaml` blueprint. At startup it downloads the model artifact from the GitHub Release in `ROOMZY_MODEL` (see `ml/README.md`); to deploy a new model, change that URL in `render.yaml`. `ORS_API_KEY` is a secret set in the Render dashboard. Render checks `/health`.
+
+Deployed at: <set after the Render service is created>
+
+The mobile app reads the API address from `EXPO_PUBLIC_API_URL` (for example in `mobile/.env.local`, which Git ignores): set it to the deployed URL.
+
 ## Goal
 
 Build an end-to-end machine learning system covering data collection, preprocessing, feature engineering, model training, evaluation, and deployment through a mobile application.
