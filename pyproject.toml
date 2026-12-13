@@ -5,6 +5,7 @@ description = "Roomzy backend and machine learning"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.0",
+    "httpx>=0.29.0",
     "pandas>=3.1.2",
     "scikit-learn>=1.9.1",
     "uvicorn>=0.54.0",
@@ -15,7 +16,6 @@ package = false
 
 [dependency-groups]
 dev = [
-    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]

@@ -1,12 +1,13 @@
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 
-from backend import inference
+from backend import geocode, inference
 from backend.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
+    GeocodeResult,
     LocationResults,
     ModelInfo,
     Suitability,
@@ -16,7 +17,9 @@ from backend.schemas import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.rent_model = inference.load()
-    yield
+    with geocode.client() as http:
+        app.state.geocode_client = http
+        yield
 
 
 app = FastAPI(title="Roomzy API", lifespan=lifespan)
@@ -56,3 +59,16 @@ def model_info(request: Request) -> ModelInfo:
         validation_mae_cents=model.validation_mae_cents,
         feature_importance=model.feature_importance,
     )
+
+
+@app.get("/geocode")
+def geocode_address(
+    request: Request, response: Response, q: str = Query(min_length=1)
+) -> list[GeocodeResult]:
+    try:
+        results = geocode.search(request.app.state.geocode_client, q)
+    except geocode.GeocoderUnavailable:
+        raise HTTPException(status_code=503, detail="geocoder_unavailable")
+    # The contract's body is a bare list, so the OSM attribution rides along here.
+    response.headers["X-Attribution"] = geocode.ATTRIBUTION
+    return results
