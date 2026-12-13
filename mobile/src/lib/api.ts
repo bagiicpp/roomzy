@@ -32,6 +32,8 @@ export type RequestPreferences = {
   targetSizeM2?: number | null;
   destination?: Destination | null;
   amenities?: AmenityCode[];
+  /** Relative weights, integers 0–100 (need not sum to 100). A component left out uses its v1 default. */
+  weights?: Partial<Record<ScoreComponentName, number>>;
 };
 
 export type AnalyzeRequest = { apartment: Apartment; preferences?: RequestPreferences };

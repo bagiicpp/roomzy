@@ -1,3 +1,4 @@
+import type { ScoreComponentName } from './api';
 import type { Destination } from './destinations';
 
 // Placeholder list until the dataset is chosen (ER-MODEL open points).
@@ -15,6 +16,8 @@ export type Preferences = {
   targetSizeM2: number | null;
   destination: Destination | null;
   amenities: AmenityCode[];
+  /** Relative importance of each score component, 0-100; 0 is a valid choice. */
+  weights: Record<ScoreComponentName, number>;
 };
 
 /** What the student typed, before validation. */
@@ -23,6 +26,15 @@ export type PreferencesForm = {
   targetSize: string;
   destination: Destination | null;
   amenities: AmenityCode[];
+  weights: Record<ScoreComponentName, number>;
+};
+
+/** The v1 weights (backend/scoring.py). */
+export const DEFAULT_WEIGHTS: Record<ScoreComponentName, number> = {
+  affordability: 30,
+  location: 30,
+  size: 20,
+  amenities: 20,
 };
 
 export const MAX_BUDGET_EUR = 10_000;
@@ -34,6 +46,7 @@ export function toForm(p: Preferences): PreferencesForm {
     targetSize: p.targetSizeM2 === null ? '' : String(p.targetSizeM2),
     destination: p.destination,
     amenities: p.amenities,
+    weights: p.weights,
   };
 }
 
@@ -69,6 +82,12 @@ export function validatePreferences(
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
-    value: { budgetCents, targetSizeM2, destination: form.destination, amenities: form.amenities },
+    value: {
+      budgetCents,
+      targetSizeM2,
+      destination: form.destination,
+      amenities: form.amenities,
+      weights: form.weights,
+    },
   };
 }

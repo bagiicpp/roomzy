@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { AMENITIES, type AmenityCode, type Preferences } from './preferences';
+import { AMENITIES, DEFAULT_WEIGHTS, type AmenityCode, type Preferences } from './preferences';
 
 /** Passed to SQLiteProvider's onInit: creates or upgrades the schema (ER-MODEL.md). */
 export async function migrate(db: SQLiteDatabase) {
@@ -10,6 +10,7 @@ export async function migrate(db: SQLiteDatabase) {
   if (version < 1) await migrateToV1(db);
   if (version < 2) await migrateToV2(db);
   if (version < 3) await migrateToV3(db);
+  if (version < 4) await migrateToV4(db);
 }
 
 async function migrateToV1(db: SQLiteDatabase) {
@@ -120,12 +121,29 @@ async function migrateToV3(db: SQLiteDatabase) {
   });
 }
 
+/** Score component weights on the preferences profile; NULL means the v1 default. */
+async function migrateToV4(db: SQLiteDatabase) {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.execAsync(`
+      ALTER TABLE preferences ADD COLUMN weight_affordability INTEGER;
+      ALTER TABLE preferences ADD COLUMN weight_location INTEGER;
+      ALTER TABLE preferences ADD COLUMN weight_size INTEGER;
+      ALTER TABLE preferences ADD COLUMN weight_amenities INTEGER;
+      PRAGMA user_version = 4;
+    `);
+  });
+}
+
 type PreferencesRow = {
   budget_cents: number | null;
   target_size_m2: number | null;
   destination_label: string | null;
   destination_latitude: number | null;
   destination_longitude: number | null;
+  weight_affordability: number | null;
+  weight_location: number | null;
+  weight_size: number | null;
+  weight_amenities: number | null;
 };
 
 /** The single preferences profile; everything unset if never saved. */
@@ -148,6 +166,12 @@ export async function getPreferences(db: SQLiteDatabase): Promise<Preferences> {
     targetSizeM2: row?.target_size_m2 ?? null,
     destination,
     amenities: amenities.map((a) => a.code),
+    weights: {
+      affordability: row?.weight_affordability ?? DEFAULT_WEIGHTS.affordability,
+      location: row?.weight_location ?? DEFAULT_WEIGHTS.location,
+      size: row?.weight_size ?? DEFAULT_WEIGHTS.size,
+      amenities: row?.weight_amenities ?? DEFAULT_WEIGHTS.amenities,
+    },
   };
 }
 
@@ -162,20 +186,28 @@ export async function savePreferences(db: SQLiteDatabase, p: Preferences) {
   await db.withExclusiveTransactionAsync(async (txn) => {
     await txn.runAsync(
       `INSERT INTO preferences (id, revision, budget_cents, target_size_m2, destination_label,
-         destination_latitude, destination_longitude, updated_at)
-       VALUES (1, 1, ?, ?, ?, ?, ?, ?)
+         destination_latitude, destination_longitude, updated_at, weight_affordability,
+         weight_location, weight_size, weight_amenities)
+       VALUES (1, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET revision = revision + 1,
          budget_cents = excluded.budget_cents, target_size_m2 = excluded.target_size_m2,
          destination_label = excluded.destination_label,
          destination_latitude = excluded.destination_latitude,
          destination_longitude = excluded.destination_longitude,
-         updated_at = excluded.updated_at`,
+         updated_at = excluded.updated_at,
+         weight_affordability = excluded.weight_affordability,
+         weight_location = excluded.weight_location, weight_size = excluded.weight_size,
+         weight_amenities = excluded.weight_amenities`,
       p.budgetCents,
       p.targetSizeM2,
       p.destination?.label ?? null,
       p.destination?.latitude ?? null,
       p.destination?.longitude ?? null,
       new Date().toISOString(),
+      p.weights.affordability,
+      p.weights.location,
+      p.weights.size,
+      p.weights.amenities,
     );
     await txn.runAsync('DELETE FROM preferred_amenity WHERE preferences_id = 1');
     for (const code of p.amenities) {

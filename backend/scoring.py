@@ -1,7 +1,9 @@
 """Suitability score v1 (issue #22).
 
 Each score component is 0-10; the suitability score is their weighted mean.
-Weights: affordability 30, location 30, size 20, amenities 20.
+Default weights: affordability 30, location 30, size 20, amenities 20. The
+student can change them (Preferences.weights, relative, 0-100); a component left
+out keeps its default.
 
 - Affordability: asking rent vs budget. 10 at or under budget, linear to 0 at
   130 % of budget.
@@ -16,7 +18,8 @@ A preference the student didn't set, or missing input, makes that component
 unavailable (null value, with its reason). Unavailable components are dropped
 and the remaining weights renormalised to sum to 1, so ScoreComponent.weight
 is the weight actually used (0 when unavailable); a missing input is never
-scored as 0. With no component available the score is null.
+scored as 0. With no component available, or the available weights all 0, the
+score is null.
 
 The rent difference (asking minus estimated rent) is returned next to the
 score, not inside it.
@@ -85,9 +88,10 @@ def suitability(
         "size": size(apartment.size_m2, preferences.target_size_m2),
         "amenities": amenities(apartment.amenities, preferences.amenities),
     }
-    total = sum(WEIGHTS[n] for n, r in results_by_name.items() if isinstance(r, float))
+    weights = WEIGHTS | preferences.weights
+    total = sum(weights[n] for n, r in results_by_name.items() if isinstance(r, float))
     components = [
-        ScoreComponent(name=n, value=r, weight=WEIGHTS[n] / total)
+        ScoreComponent(name=n, value=r, weight=weights[n] / total if total else 0)
         if isinstance(r, float)
         else ScoreComponent(name=n, value=None, weight=0, unavailable_reason=r)
         for n, r in results_by_name.items()

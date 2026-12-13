@@ -59,6 +59,8 @@ class Preferences(Schema):
     target_size_m2: float | None = Field(default=None, gt=0)
     destination: Destination | None = None
     amenities: list[AmenityCode] = []
+    # Relative score component weights; a component left out uses its v1 default.
+    weights: dict[ScoreComponentName, Annotated[int, Field(ge=0, le=100)]] = {}
 
 
 class AnalyzeRequest(Schema):
