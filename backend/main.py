@@ -3,13 +3,12 @@ from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 
-from backend import geocode, inference, location
+from backend import geocode, inference, location, scoring
 from backend.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
     GeocodeResult,
     ModelInfo,
-    Suitability,
 )
 
 
@@ -37,6 +36,11 @@ def analyze(body: AnalyzeRequest, request: Request) -> AnalyzeResponse:
     estimate, reason = inference.estimate_rent(model, apartment)
     asking = apartment.asking_rent_cents
     destination = body.preferences.destination
+    results = location.lookup(
+        request.app.state.location_client,
+        (apartment.latitude, apartment.longitude),
+        (destination.latitude, destination.longitude) if destination else None,
+    )
     return AnalyzeResponse(
         estimated_rent_cents=estimate,
         estimate_unavailable_reason=reason,
@@ -44,12 +48,8 @@ def analyze(body: AnalyzeRequest, request: Request) -> AnalyzeResponse:
         rent_difference_cents=None
         if estimate is None or asking is None
         else asking - estimate,
-        suitability=Suitability(score=None, components=[]),  # scoring is #22
-        location=location.lookup(
-            request.app.state.location_client,
-            (apartment.latitude, apartment.longitude),
-            (destination.latitude, destination.longitude) if destination else None,
-        ),
+        suitability=scoring.suitability(apartment, body.preferences, results),
+        location=results,
         analyzed_at=datetime.now(UTC),
     )
 
