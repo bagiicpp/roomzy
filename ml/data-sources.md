@@ -244,3 +244,40 @@ Pooling costs almost nothing in-country (within 1 to 3 % of each single model). 
 The pooled model is still the lowest MAE in both runs. In the comparison run it now beats Germany alone by 13 EUR, a gap the bootstrap puts clearly below zero; in the best-effort run the gap (6 EUR) is still within noise. Pooled beats Poland alone and the median baseline in both runs. Pooled vs ensemble (about 3 EUR) cannot be told apart. With 30 Ljubljana listings, every model now beats the baseline there on MAE and MAPE; the 16 m² studio from #8 no longer dominates. As in #8 to #10, the in-country tuned settings score worse here than the defaults.
 
 This supports decision 6 (pooled DE + PL), with the ensemble as an equal alternative on this evidence.
+
+## Building features (issue #35)
+
+Run 2026-12-13. Code: `ml/building.py`, run with `uv run python -m ml.building` (needs both datasets; about 20 minutes, it fits 20 pooled models). It adds five building features to the pooled model and compares against the current one with the same cleaning, 80/20 splits (seed 42), fitting and scoring as #10 and #16 (`ml.combined` functions, reached by patching `combined.pooled_features` for the experiment only; `POOLED_FEATURES`, `ml/train.py` and the production artifact are untouched). The "current" rows reproduce the #10 and #16 pooled numbers exactly.
+
+**Features**, built from the fields all three sources share (size, rooms, floor, floor count, year built, lift); unknown stays empty:
+
+- `ageBucket`: year built in 5 buckets (before 1946, 1946 to 69, 1970 to 89, 1990 to 2009, 2010 and later).
+- `isGroundFloor`: floor is 0. Poland has no floor 0 (its ground floors are empty, as in #9), so for Poland rows and for Slovenian listings predicted as Poland this is 0 or empty, never 1.
+- `isTopFloor`: floor above 0 and equal to the building's floor count.
+- `walkUpFloors`: lift × floor, the floor number without a lift and 0 with one.
+- `m2PerRoom`: size divided by rooms.
+
+Placeholder values (Germany has floor or floor count 999, 2090 as year built, 999.99 rooms) count as unknown for these features only: floor and floor count above 60, year outside 1800 to 2025, rooms outside 1 to 20. On the 60 validation listings 13 have no building floor count and 1 no floor, so their top-floor flag is empty.
+
+**Pooled model, in-country test MAE** and **validation MAE** (EUR/month, 60 listings), model seed 42; "current" is the production feature set. Settings: comparison run (defaults, what `ml/train.py` uses) and best effort (`absolute_error`, 400 iterations, the #10 choice, not re-selected).
+
+| Run | Score | Current | Building | Difference |
+| --- | --- | --- | --- | --- |
+| Comparison | Germany test (EUR) | 111.1 | 111.0 | −0.10 (CI −0.18 to −0.02) |
+| Comparison | Poland test (PLN) | 547.7 | 547.6 | −0.06 (CI −2.74 to +2.65) |
+| Comparison | Validation Maribor | 79.9 | 80.5 | +0.64 (CI −4.75 to +6.18) |
+| Comparison | Validation Ljubljana | 78.8 | 75.8 | −3.00 (CI −7.24 to +1.46) |
+| Comparison | Validation all (60) | 79.4 | 78.2 | −1.18 (CI −4.49 to +2.30) |
+| Best effort | Germany test (EUR) | 109.2 | 109.1 | −0.01 (CI −0.09 to +0.08) |
+| Best effort | Poland test (PLN) | 528.8 | 528.9 | +0.11 (CI −3.13 to +3.33) |
+| Best effort | Validation Maribor | 89.0 | 93.0 | +3.94 (CI −0.59 to +9.29) |
+| Best effort | Validation Ljubljana | 83.1 | 80.8 | −2.28 (CI −8.42 to +3.10) |
+| Best effort | Validation all (60) | 86.1 | 86.9 | +0.83 (CI −2.93 to +4.59) |
+
+**Paired bootstrap** as in #16: per-row absolute error of the building model minus the current one, 10,000 resamples with replacement (validation: within each city, 30 + 30; per-city rows: within that city; in-country test sets: all rows), seed 42; negative is better. `ml/building.py` has this as `paired_bootstrap`. The Germany comparison-run gain of 0.10 EUR (0.1 %) has a CI that excludes zero only because the test set has 53,666 rows; it is far too small to matter. Everything else includes zero.
+
+**Fit randomness.** The model's `random_state` also seeds the internal early-stopping split, so refitting with another seed changes the scores. Over model seeds 42, 0, 1, 2, 3 the validation MAE (current → building) in the comparison run ranges 78.4 to 81.2 → 78.2 to 81.7 (mean 79.9 → 79.6), and in the best-effort run 83.7 to 87.2 → 86.3 to 89.6 (mean 85.7 → 87.9). The seed-to-seed spread of one model (up to 3 to 6 EUR) is as large as any difference between the two feature sets. Poland test MAE moves by up to 5 PLN between seeds, in both directions.
+
+**Result.** The building features do not help. In-country test MAE is unchanged (Germany within 0.1 EUR, Poland within noise); on the validation listings the comparison run is 1.2 EUR better and the best-effort run 0.8 EUR worse, both within the bootstrap CI and within fit-seed noise. Trees on the raw floor, floor count, year and rooms columns already capture these interactions.
+
+**Recommendation: don't adopt.** Keep `POOLED_FEATURES` (`ml/combined.py`) and the production artifact as they are; no retrain needed. If the validation set grows a lot and this is worth revisiting, the change would be extending `combined.pooled_features` (and so `POOLED_FEATURES` in `ml/train.py` metadata) with `building.add_building`, plus a new artifact from JovanObr.
