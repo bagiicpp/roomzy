@@ -18,7 +18,7 @@ Behavioral guidelines to reduce common LLM coding mistakes, merged with Roomzy's
 **Shared contracts, one Issue at a time, no invented decisions.**
 
 - Never edit `CLAUDE.md`, `CONTEXT.md`, `GLOSSARY.md` or `backend/schemas.py` without explicit permission from a teammate in the current session.
-- Work only inside the GitHub Issue you were given; one Issue = one branch = one PR.
+- Work only inside the GitHub Issues you were given.
 - Don't invent decisions. If something isn't in CONTEXT.md, ask.
 
 ## 3. Think Before Coding

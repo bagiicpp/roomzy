@@ -12,7 +12,6 @@ Members: `bagiicpp`, `JovanObr`.
 
 ## Workflow
 
-- One Issue → one branch (`<issue-number>-short-name`) → one PR into `main`.
 - The other teammate reviews; CI must pass; squash merge.
 - Issues are sized ½–2 days, with assignee, area label (`ml`, `mobile`, `backend`, `infra`), priority (`P1`–`P3`), acceptance criteria and `blocked by #N` links.
 - No fixed deadlines; ~10-week project.
