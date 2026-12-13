@@ -247,7 +247,7 @@ This supports decision 6 (pooled DE + PL), with the ensemble as an equal alterna
 
 ## Building features (issue #35)
 
-Run 2026-12-13. Code: `ml/building.py`, run with `uv run python -m ml.building` (needs both datasets; about 20 minutes, it fits 20 pooled models). It adds five building features to the pooled model and compares against the current one with the same cleaning, 80/20 splits (seed 42), fitting and scoring as #10 and #16 (`ml.combined` functions, reached by patching `combined.pooled_features` for the experiment only; `POOLED_FEATURES`, `ml/train.py` and the production artifact are untouched). The "current" rows reproduce the #10 and #16 pooled numbers exactly.
+Run 2026-12-13. Code: `ml/building.py`, run with `uv run python -m ml.building` (needs both datasets; it fits 20 pooled models, which took roughly 15 to 25 minutes on a busy machine). It adds five building features to the pooled model and compares against the current one with the same cleaning, 80/20 splits (seed 42), fitting and scoring as #10 and #16 (`ml.combined` functions, reached by patching `combined.pooled_features` for the experiment only; `POOLED_FEATURES`, `ml/train.py` and the production artifact are untouched). The "current" rows reproduce the #10 and #16 pooled numbers exactly.
 
 **Features**, built from the fields all three sources share (size, rooms, floor, floor count, year built, lift); unknown stays empty:
 
@@ -276,7 +276,7 @@ Placeholder values (Germany has floor or floor count 999, 2090 as year built, 99
 
 **Paired bootstrap** as in #16: per-row absolute error of the building model minus the current one, 10,000 resamples with replacement (validation: within each city, 30 + 30; per-city rows: within that city; in-country test sets: all rows), seed 42; negative is better. `ml/building.py` has this as `paired_bootstrap`. The Germany comparison-run gain of 0.10 EUR (0.1 %) has a CI that excludes zero only because the test set has 53,666 rows; it is far too small to matter. Everything else includes zero.
 
-**Fit randomness.** The model's `random_state` also seeds the internal early-stopping split, so refitting with another seed changes the scores. Over model seeds 42, 0, 1, 2, 3 the validation MAE (current → building) in the comparison run ranges 78.4 to 81.2 → 78.2 to 81.7 (mean 79.9 → 79.6), and in the best-effort run 83.7 to 87.2 → 86.3 to 89.6 (mean 85.7 → 87.9). The seed-to-seed spread of one model (up to 3 to 6 EUR) is as large as any difference between the two feature sets. Poland test MAE moves by up to 5 PLN between seeds, in both directions.
+**Fit randomness.** The model's `random_state` also seeds the internal early-stopping split, so refitting with another seed changes the scores. Over model seeds 42, 0, 1, 2, 3 the validation MAE (current → building) in the comparison run ranges 78.4 to 81.2 → 78.2 to 81.7 (mean 79.9 → 79.6), and in the best-effort run 83.7 to 87.2 → 86.3 to 89.6 (mean 85.7 → 87.9). The seed-to-seed spread of one model (about 3 to 4 EUR) is as large as any difference between the two feature sets. Poland test MAE moves by up to 6 PLN between seeds, in both directions.
 
 **Result.** The building features do not help. In-country test MAE is unchanged (Germany within 0.1 EUR, Poland within noise); on the validation listings the comparison run is 1.2 EUR better and the best-effort run 0.8 EUR worse, both within the bootstrap CI and within fit-seed noise. Trees on the raw floor, floor count, year and rooms columns already capture these interactions.
 
