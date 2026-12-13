@@ -14,12 +14,13 @@ import numpy as np
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import train_test_split
 
-from ml import evaluate
+from ml import evaluate, poland
 from ml.building import paired_bootstrap
 from ml.combined import (
     SINGLE,
     cross_validate_pooled,
     fit_pooled,
+    pooled_features,
     score_pooled,
 )
 from ml.poland import SEED, TEST_SIZE
@@ -38,6 +39,17 @@ def forest(**params) -> RandomForestRegressor:
     return RandomForestRegressor(
         n_estimators=100, max_features=0.5, n_jobs=-1, random_state=SEED, **params
     )
+
+
+def test_errors(model, medians, test: dict) -> dict[str, np.ndarray]:
+    """Absolute error per test row and country (same rows as score_pooled)."""
+    errors = {}
+    for c, df in test.items():
+        df = df[df["city"].isin(medians[c].index)]
+        x = pooled_features(SINGLE[c].features(df), c)
+        estimate = poland.to_rent(model.predict(x), df, medians[c])
+        errors[c] = np.abs(estimate - df["price"].to_numpy())
+    return errors
 
 
 def main() -> None:
@@ -90,13 +102,27 @@ def main() -> None:
     actual = np.array([int(x["asking_rent_cents"]) / 100 for x in listings])
     city = np.array([x["city"] for x in listings])
     old, new = (np.abs(e - actual) for e in estimates.values())
+    old_test, new_test = (test_errors(*m, test) for m in models.values())
     print("\nPaired bootstrap, forest minus production (negative = forest better):")
-    r = paired_bootstrap(new - old, city)
-    print(
-        f"  mean {r['mean']:+.1f} EUR, 95% CI {r['lo']:+.1f} to {r['hi']:+.1f},"
-        f" P(not better) {r['p_not_better']:.3f}, forest better on"
-        f" {r['better_on']}/{r['n']}"
-    )
+    for label, diff, groups in (
+        (
+            "DE test (EUR)",
+            new_test["DE"] - old_test["DE"],
+            np.zeros(len(old_test["DE"])),
+        ),
+        (
+            "PL test (PLN)",
+            new_test["PL"] - old_test["PL"],
+            np.zeros(len(old_test["PL"])),
+        ),
+        ("validation (EUR)", new - old, city),
+    ):
+        r = paired_bootstrap(diff, groups)
+        print(
+            f"  {label:16s} mean {r['mean']:+.2f}, 95% CI {r['lo']:+.2f} to"
+            f" {r['hi']:+.2f}, P(not better) {r['p_not_better']:.3f},"
+            f" forest better on {r['better_on']}/{r['n']}"
+        )
 
 
 if __name__ == "__main__":

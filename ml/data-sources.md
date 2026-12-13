@@ -304,6 +304,12 @@ Run 2026-12-13. Code: `ml/second_model.py`, run with `uv run python -m ml.second
 | Gradient boosting (production) | 80 (13.5 %) | 79 (11.3 %) | 79 |
 | Random forest, leaf 2 | 85 (14.7 %) | 75 (11.0 %) | 80 |
 
-**Paired bootstrap** (per-listing absolute error of forest minus production, 10,000 resamples within each city, seed 42, `ml.building.paired_bootstrap` as in #35): mean +0.6 EUR, 95 % CI −6.5 to +7.7, P(forest not better) 0.555, forest better on 28 of 60. The CI includes 0: within noise.
+**Paired bootstrap**, forest minus production, per-row absolute error, 10,000 resamples, seed 42, `ml.building.paired_bootstrap` as in #35 (negative means the forest is better). In-country rows are one group each; validation listings are resampled within each city.
 
-**Recommendation: keep gradient boosting.** On the Slovenian validation listings, the target we care about, the forest is indistinguishable from production (+0.6 EUR, within noise), so there is no case for retraining and republishing. The forest is better in-country, clearly in Poland (−15 % MAE) and slightly in Germany (−3 EUR), but that does not carry over to Slovenia. Treat the Poland gain with caution: the split is random by listing, so relisted apartments appear in both train and test (see #9), and a forest with 2-row leaves memorizes near-duplicates better than boosting does. A forest with that leaf size is also a much larger artifact than boosted trees (size not measured). The ensemble of the two families was not tried.
+| Set | Mean | 95 % CI | P(forest not better) | Forest better on |
+| --- | --- | --- | --- | --- |
+| Germany test (EUR, n = 53,666) | −2.73 | −3.25 to −2.22 | < 0.001 | 27,831 (52 %) |
+| Poland test (PLN, n = 7,565) | −83.21 | −92.12 to −74.66 | < 0.001 | 4,381 (58 %) |
+| Validation (EUR, n = 60) | +0.57 | −6.48 to +7.70 | 0.555 | 28 (47 %) |
+
+**Recommendation: keep gradient boosting.** The forest is better in-country, and the intervals exclude 0 in both countries (about 2 % lower MAE in Germany, 15 % in Poland). It ties on the Slovenian validation listings: +0.6 EUR with a CI that includes 0, so within noise. Slovenia is what the app serves and the only place the in-country gain could matter, so there is no evidence for retraining and republishing the artifact. Caveats on the in-country gain: the split is random by listing, so relisted apartments appear in both train and test (see #9), which favours a forest with 2-row leaves; a forest like this is also a much larger artifact than boosted trees (size not measured). If more validation listings later show the forest ahead, JovanObr can retrain with it. The ensemble of the two families was not tried.
