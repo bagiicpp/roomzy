@@ -18,7 +18,7 @@ from backend.schemas import LocationResults, NearbyService, TravelTime
 from ml.poland import distance_km
 
 ORS_KEY_ENV = "ORS_API_KEY"
-ORS_MATRIX_URL = "https://api.openrouteservice.org/v2/matrix/{profile}"
+ORS_MATRIX_URL = "https://api.heigit.org/openrouteservice/v2/matrix/{profile}"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 TIMEOUT_SECONDS = 10.0
 WALKING_RADIUS_M = 1000  # about a 12-minute walk
