@@ -155,3 +155,68 @@ def test_analyze_scores_from_the_requests_preferences():
         "size",
         "amenities",
     ]
+
+
+FULL = {
+    "apartment": {"asking_rent_cents": 60000},  # affordability 10, size 7.5
+    "preferences": {"budget_cents": 60000, "target_size_m2": 32},
+}
+
+
+def test_custom_weights_change_the_score():
+    suitability = score(
+        FULL["apartment"], {**FULL["preferences"], "weights": {"size": 60}}
+    )
+
+    # affordability default 30, size 60: renormalised to 1/3 and 2/3
+    assert by_name(suitability)["size"].weight == pytest.approx(2 / 3)
+    assert suitability.score == pytest.approx((10 + 2 * 7.5) / 3)
+
+
+def test_weights_left_out_use_the_defaults():
+    explicit = score(
+        FULL["apartment"],
+        {**FULL["preferences"], "weights": {"affordability": 30, "size": 20}},
+    )
+    partial = score(FULL["apartment"], {**FULL["preferences"], "weights": {}})
+
+    assert partial == explicit
+    assert partial.score == pytest.approx(0.6 * 10 + 0.4 * 7.5)
+
+
+def test_zero_weight_component_is_still_shown():
+    suitability = score(
+        FULL["apartment"], {**FULL["preferences"], "weights": {"size": 0}}
+    )
+
+    size = by_name(suitability)["size"]
+    assert size.value == 7.5
+    assert size.weight == 0
+    assert suitability.score == 10
+
+
+def test_all_available_weights_zero_means_no_score():
+    suitability = score(
+        FULL["apartment"],
+        {**FULL["preferences"], "weights": {"affordability": 0, "size": 0}},
+    )
+
+    assert suitability.score is None
+    assert by_name(suitability)["size"].value == 7.5
+    assert all(c.weight == 0 for c in suitability.components)
+
+
+def test_analyze_applies_weights_and_rejects_out_of_range():
+    body = {
+        "apartment": {"latitude": 46.56, "longitude": 15.64, "sizeM2": 40, "rooms": 2},
+        "preferences": {"targetSizeM2": 40, "weights": {"size": 100}},
+    }
+    with TestClient(app) as client:
+        ok = client.post("/analyze", json=body)
+        for bad in (101, -1, 5.5):
+            body["preferences"]["weights"] = {"size": bad}
+            assert client.post("/analyze", json=body).status_code == 422
+        body["preferences"]["weights"] = {"sauna": 5}
+        assert client.post("/analyze", json=body).status_code == 422
+
+    assert ok.status_code == 200

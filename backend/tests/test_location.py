@@ -70,7 +70,7 @@ class Providers:
         )
 
     def ors_requests(self):
-        return [r for r in self.requests if r.url.host == "api.openrouteservice.org"]
+        return [r for r in self.requests if r.url.host == "api.heigit.org"]
 
 
 @pytest.fixture(autouse=True)
@@ -90,8 +90,8 @@ def test_walking_and_cycling_minutes_to_the_destination():
     assert result.travel_times == TIMES
     assert result.travel_times_unavailable_reason is None
     walk, bike = providers.ors_requests()
-    assert walk.url.path == "/v2/matrix/foot-walking"
-    assert bike.url.path == "/v2/matrix/cycling-regular"
+    assert walk.url.path == "/openrouteservice/v2/matrix/foot-walking"
+    assert bike.url.path == "/openrouteservice/v2/matrix/cycling-regular"
     assert walk.headers["Authorization"] == "test-key"
     # [longitude, latitude], apartment first
     assert json.loads(bike.content)["locations"] == [

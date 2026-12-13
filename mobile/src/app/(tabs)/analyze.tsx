@@ -1,7 +1,10 @@
+import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
 
+import { AnalysisView } from '@/components/analysis-view';
 import { LocationPicker } from '@/components/location-picker';
+import { ModelImportance } from '@/components/model-importance';
 import { Stepper } from '@/components/stepper';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -16,7 +19,10 @@ import {
   type ApartmentErrors,
   type ApartmentForm,
 } from '@/lib/apartment';
+import { analyze, type AnalyzeResponse, type Apartment } from '@/lib/api';
+import { getPreferences, getPreferencesRevision } from '@/lib/database';
 import { AMENITIES, type AmenityCode } from '@/lib/preferences';
+import { saveApartment } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 
 // balcony and lift are model inputs: asked with "not sure", under "more details".
@@ -28,9 +34,20 @@ const CHOICES = [
 ] as const;
 
 export default function Analyze() {
+  const db = useSQLiteContext();
   const [form, setForm] = useState<ApartmentForm | null>(null);
   const [errors, setErrors] = useState<ApartmentErrors>({});
   const [formKey, setFormKey] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [shown, setShown] = useState<{
+    apartment: Apartment;
+    locationLabel: string;
+    analysis: AnalyzeResponse;
+    preferencesRevision: number | null;
+    saved: boolean;
+  } | null>(null);
 
   useEffect(() => {
     loadDraft().then(setForm);
@@ -49,15 +66,76 @@ export default function Analyze() {
     update({ amenities: value === undefined ? rest : { ...rest, [code]: value } });
   };
 
-  function submit() {
+  async function submit() {
+    if (loading) return;
     const result = validateApartment(form!);
     if (!result.ok) {
       setErrors(result.errors);
       return;
     }
     setErrors({});
-    // Hand-off to #26: POST /analyze with result.value, show the result, and clear the
-    // draft on success. The draft stays until then, so a failed analysis loses nothing.
+    setFailed(false);
+    setLoading(true);
+    try {
+      const preferences = await getPreferences(db);
+      const preferencesRevision = await getPreferencesRevision(db);
+      const analysis = await analyze({ apartment: result.value, preferences });
+      setShown({
+        apartment: result.value,
+        locationLabel: form!.location!.label,
+        analysis,
+        preferencesRevision,
+        saved: false,
+      });
+      // Clear the stored draft but keep the form in state, so Edit still has the input.
+      saveDraft(EMPTY_FORM);
+    } catch {
+      setFailed(true); // the draft stays, so the student can retry
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function save() {
+    if (!shown || saving) return;
+    setSaving(true);
+    try {
+      await saveApartment(db, shown.apartment, shown.locationLabel, shown.analysis, shown.preferencesRevision);
+      setShown({ ...shown, saved: true });
+    } catch {
+      Alert.alert('Could not save', 'The apartment was not saved. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (shown) {
+    return (
+      <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
+        <Text variant="h1" className="font-display text-3xl">
+          Analysis
+        </Text>
+        <AnalysisView apartment={shown.apartment} analysis={shown.analysis} />
+        {shown.analysis.explanation && <ModelImportance />}
+        <Button onPress={save} disabled={saving || shown.saved}>
+          <Text>{shown.saved ? 'Saved' : 'Save apartment'}</Text>
+        </Button>
+        <View className="flex-row gap-3">
+          <Button variant="outline" className="flex-1" onPress={() => setShown(null)}>
+            <Text>Edit</Text>
+          </Button>
+          <Button
+            className="flex-1"
+            onPress={() => {
+              setShown(null);
+              setForm(EMPTY_FORM);
+              setFormKey(formKey + 1);
+            }}>
+            <Text>Analyze another</Text>
+          </Button>
+        </View>
+      </ScrollView>
+    );
   }
 
   return (
@@ -186,8 +264,18 @@ export default function Analyze() {
         ))}
       </View>
 
-      <Button onPress={submit}>
-        <Text>Analyze</Text>
+      {failed && (
+        <View className="gap-2" role="alert">
+          <Text className="text-sm text-destructive">
+            Could not analyze this apartment. Your input is kept; check your connection and try again.
+          </Text>
+          <Button variant="outline" onPress={submit} disabled={loading}>
+            <Text>Retry</Text>
+          </Button>
+        </View>
+      )}
+      <Button onPress={submit} disabled={loading}>
+        {loading ? <ActivityIndicator accessibilityLabel="Analyzing" /> : <Text>Analyze</Text>}
       </Button>
       <Button
         variant="ghost"

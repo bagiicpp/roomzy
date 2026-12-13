@@ -101,3 +101,29 @@ def test_model_returns_metadata_and_feature_importance(monkeypatch, fake_artifac
 )
 def test_covered_city(latitude, longitude, city):
     assert covered_city(latitude, longitude) == city
+
+
+def test_explanation_adds_up_to_the_estimate(monkeypatch, fake_artifact):
+    with client_with_model(monkeypatch, fake_artifact) as client:
+        body = analyze(client, MARIBOR_APARTMENT)
+
+    explanation = body["explanation"]
+    contributions = explanation["contributions"]
+    assert (
+        explanation["baseRentCents"]
+        + sum(x["contributionCents"] for x in contributions)
+        == body["estimatedRentCents"]
+    )
+    assert len(contributions) == 6  # one per group
+    sizes = [abs(x["contributionCents"]) for x in contributions]
+    assert sizes == sorted(sizes, reverse=True)
+
+
+def test_no_explanation_without_an_estimate(monkeypatch, fake_artifact, tmp_path):
+    with client_with_model(monkeypatch, fake_artifact) as client:
+        outside = analyze(client, {**MARIBOR_APARTMENT, **CELJE})
+    with client_with_model(monkeypatch, tmp_path) as client:
+        unavailable = analyze(client, MARIBOR_APARTMENT)
+
+    assert outside["explanation"] is None
+    assert unavailable["explanation"] is None

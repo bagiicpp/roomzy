@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { Stepper } from '@/components/stepper';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -12,12 +13,20 @@ import { getPreferences, savePreferences } from '@/lib/database';
 import { DESTINATIONS } from '@/lib/destinations';
 import {
   AMENITIES,
+  DEFAULT_WEIGHTS,
   toForm,
   validatePreferences,
   type AmenityCode,
   type PreferencesForm,
 } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
+
+const WEIGHT_LABELS = [
+  ['affordability', 'Affordability'],
+  ['location', 'Location'],
+  ['size', 'Size'],
+  ['amenities', 'Amenities'],
+] as const;
 
 export default function PreferencesScreen() {
   const db = useSQLiteContext();
@@ -115,6 +124,28 @@ export default function PreferencesScreen() {
             </Label>
           </View>
         ))}
+      </View>
+
+      <View className="gap-3">
+        <Label>Score weights</Label>
+        <Text variant="muted">
+          How much each part counts toward the suitability score. They are relative, so they
+          need not add up to 100.
+        </Text>
+        {WEIGHT_LABELS.map(([name, label]) => (
+          <Stepper
+            key={name}
+            label={label}
+            value={form.weights[name]}
+            min={0}
+            max={100}
+            step={10}
+            onChange={(v) => update({ weights: { ...form.weights, [name]: v ?? 0 } })}
+          />
+        ))}
+        <Button variant="outline" onPress={() => update({ weights: DEFAULT_WEIGHTS })}>
+          <Text>Reset to defaults</Text>
+        </Button>
       </View>
 
       <Button onPress={save}>
