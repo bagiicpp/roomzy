@@ -35,8 +35,11 @@ Members: `bagiicpp`, `JovanObr`.
 | 4 | ML split by feature family + model family on a shared, fixed train/test split and metric (MAE EUR/month vs median baseline). | Equal ML ownership; no one waits on the other. |
 | 5 | `documentation/` is course-facing; CONTEXT.md is what we work from. | One source of truth. |
 | 6 | Dataset (closes 2): one pooled model on Germany immo_data + Poland apartments_rent_pl, with a `country` feature and equal total weight per country; Slovenian listings predicted as both countries and averaged. | Lowest #7 MAE (87 EUR vs 92 Germany alone, within noise on 30 listings) at no in-country cost, and keeps Poland's distance features. See `ml/data-sources.md` (#10). |
+| 7 | Coverage is Maribor and Ljubljana (closes 1; the per-city question is closed by 6). | 30 validation listings per city (#16); every model beats the median baseline in both. |
+| 8 | ML ownership: `JovanObr` owns production training and artifact, location features and prediction intervals; `bagiicpp` owns per-prediction explanation, building features and a second model family. | Equal ML split per decision 4. |
+| 9 | The backend computes the whole Analysis (estimated rent, suitability score, location results) from one `POST /analyze` carrying the apartment and preferences. | One tested implementation; an Analysis stays one snapshot. |
+| 10 | Backend is hosted on Render; `bagiicpp` owns the deploy. | Phone must reach the backend for the demo; balances load. |
 
 ## Open questions
 
-- Who owns which feature/model family (after dataset choice).
-- One model vs per-city model.
+- None yet.
