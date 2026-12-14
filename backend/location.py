@@ -6,21 +6,31 @@ destination, from the OpenRouteService matrix API (key in ORS_API_KEY).
 Nearby services: OpenStreetMap places from Overpass within WALKING_RADIUS_M
 (straight line) of the apartment, counted per category. The nearest of each
 category (straight line) gets its walking distance from OpenRouteService.
+
+Issue #39: answers are cached for a day (the places and routes barely change),
+and one lookup spends at most BUDGET_SECONDS on providers; what is left when
+the budget runs out is reported as provider_unavailable.
 """
 
 import logging
 import os
+import time
 from dataclasses import dataclass
 
 import httpx
 
+from backend.cache import TTLCache, rounded
 from backend.schemas import LocationResults, NearbyService, TravelTime
 from ml.poland import distance_km
 
 ORS_KEY_ENV = "ORS_API_KEY"
 ORS_MATRIX_URL = "https://api.heigit.org/openrouteservice/v2/matrix/{profile}"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
-TIMEOUT_SECONDS = 10.0
+TIMEOUT_SECONDS = 10.0  # one provider call
+BUDGET_SECONDS = 15.0  # all provider calls of one lookup
+CACHE_SECONDS = 24 * 3600
+OVERPASS_CACHE = TTLCache(CACHE_SECONDS)
+ORS_CACHE = TTLCache(CACHE_SECONDS)
 WALKING_RADIUS_M = 1000  # about a 12-minute walk
 # Both providers serve OpenStreetMap data, so the app has to show these.
 ATTRIBUTION = [
@@ -58,11 +68,20 @@ def client() -> httpx.Client:
     return httpx.Client(timeout=TIMEOUT_SECONDS)
 
 
+def time_left(deadline: float) -> float:
+    """Timeout for the next provider call; raises once the budget is spent."""
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise ProviderUnavailable("time budget for this lookup is spent")
+    return min(left, TIMEOUT_SECONDS)
+
+
 def lookup(
     http: httpx.Client, apartment: Point, destination: Point | None
 ) -> LocationResults:
+    deadline = time.monotonic() + BUDGET_SECONDS
     try:
-        services, services_reason = nearby_services(http, apartment), None
+        services, services_reason = nearby_services(http, apartment, deadline), None
     except ProviderUnavailable:
         logger.warning("nearby services unavailable", exc_info=True)
         services, services_reason = None, "provider_unavailable"
@@ -75,13 +94,13 @@ def lookup(
             s.nearest.point for s in with_nearest
         ]
         if walk_to:
-            walk = matrix(http, "foot-walking", apartment, walk_to)
+            walk = matrix(http, "foot-walking", apartment, walk_to, deadline)
             for service, distance in zip(
                 with_nearest, walk["distances"][len(walk_to) - len(with_nearest) :]
             ):
                 service.nearest_distance_m = distance
         if destination:
-            bike = matrix(http, "cycling-regular", apartment, [destination])
+            bike = matrix(http, "cycling-regular", apartment, [destination], deadline)
             travel_times = [
                 TravelTime(mode="walk", minutes=walk["durations"][0] / 60),
                 TravelTime(mode="bike", minutes=bike["durations"][0] / 60),
@@ -109,12 +128,30 @@ def result(service: Service) -> NearbyService:
 
 
 def matrix(
-    http: httpx.Client, profile: str, origin: Point, targets: list[Point]
+    http: httpx.Client,
+    profile: str,
+    origin: Point,
+    targets: list[Point],
+    deadline: float,
 ) -> dict[str, list[float]]:
     """Seconds and metres from origin to each target, in order."""
     key = os.environ.get(ORS_KEY_ENV)
     if not key:
         raise ProviderUnavailable(f"{ORS_KEY_ENV} is not set")
+    return ORS_CACHE.get_or_fetch(
+        (profile, rounded(origin), tuple(rounded(t) for t in targets)),
+        lambda: fetch_matrix(http, profile, origin, targets, key, deadline),
+    )
+
+
+def fetch_matrix(
+    http: httpx.Client,
+    profile: str,
+    origin: Point,
+    targets: list[Point],
+    key: str,
+    deadline: float,
+) -> dict[str, list[float]]:
     body = {
         "locations": [[lon, lat] for lat, lon in [origin, *targets]],
         "sources": [0],
@@ -126,6 +163,7 @@ def matrix(
             ORS_MATRIX_URL.format(profile=profile),
             json=body,
             headers={"Authorization": key},
+            timeout=time_left(deadline),
         )
         response.raise_for_status()
         data = response.json()
@@ -138,20 +176,13 @@ def matrix(
     return result
 
 
-def nearby_services(http: httpx.Client, apartment: Point) -> list[Service]:
+def nearby_services(
+    http: httpx.Client, apartment: Point, deadline: float
+) -> list[Service]:
     """Count and nearest place (straight line) per category, in CATEGORIES order."""
-    try:
-        response = http.post(OVERPASS_URL, data={"data": overpass_query(apartment)})
-        response.raise_for_status()
-        elements = response.json()["elements"]
-        places = [
-            (category(e.get("tags", {})), place(e))
-            for e in elements
-            if category(e.get("tags", {}))
-        ]
-    except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
-        raise ProviderUnavailable from error
-
+    places = OVERPASS_CACHE.get_or_fetch(
+        rounded(apartment), lambda: fetch_places(http, apartment, deadline)
+    )
     services = []
     for name in CATEGORIES:
         found = [p for c, p in places if c == name]
@@ -160,6 +191,27 @@ def nearby_services(http: httpx.Client, apartment: Point) -> list[Service]:
         )
         services.append(Service(name, len(found), nearest))
     return services
+
+
+def fetch_places(
+    http: httpx.Client, apartment: Point, deadline: float
+) -> list[tuple[str, Place]]:
+    """(category, place) for each Overpass element in a category."""
+    try:
+        response = http.post(
+            OVERPASS_URL,
+            data={"data": overpass_query(apartment)},
+            timeout=time_left(deadline),
+        )
+        response.raise_for_status()
+        elements = response.json()["elements"]
+        return [
+            (category(e.get("tags", {})), place(e))
+            for e in elements
+            if category(e.get("tags", {}))
+        ]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+        raise ProviderUnavailable from error
 
 
 def overpass_query(apartment: Point) -> str:

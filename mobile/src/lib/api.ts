@@ -2,6 +2,8 @@
 // Mirrors backend/schemas.py; changing it needs a PR approved by both.
 // Money in integer EUR cents (rent per month, excluding utilities and deposits).
 // A missing value is null, never 0.
+// /analyze and /geocode answer 429 when one client sends too many requests;
+// request() below turns it, like any non-OK status, into a thrown Error.
 import type { Destination } from './destinations';
 import type { AmenityCode } from './preferences';
 
@@ -89,9 +91,17 @@ export type Explanation = {
   contributions: FeatureContribution[];
 };
 
+/** Likely range of the rent: the model's 10th to 90th percentile. Always lowCents <= estimatedRentCents <= highCents. */
+export type RentRange = {
+  lowCents: number;
+  highCents: number;
+};
+
 export type AnalyzeResponse = {
   estimatedRentCents: number | null;
   estimateUnavailableReason: EstimateUnavailableReason | null;
+  /** Null whenever estimatedRentCents is null, or the model has no range. */
+  estimatedRentRange: RentRange | null;
   /** Null when the model is unavailable. */
   modelVersion: string | null;
   /** Asking minus estimated rent; null if either is missing. */
@@ -168,6 +178,7 @@ export const FIXTURES = {
   analyzeResponse: {
     estimatedRentCents: 52000,
     estimateUnavailableReason: null,
+    estimatedRentRange: { lowCents: 46000, highCents: 61000 },
     modelVersion: 'pooled-2026-12-08',
     rentDifferenceCents: 3000,
     explanation: {
@@ -210,6 +221,7 @@ export const FIXTURES = {
   outsideCoverageResponse: {
     estimatedRentCents: null,
     estimateUnavailableReason: 'outside_coverage',
+    estimatedRentRange: null,
     modelVersion: 'pooled-2026-12-08',
     rentDifferenceCents: null,
     explanation: null,

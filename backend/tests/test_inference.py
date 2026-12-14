@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from backend.inference import MODEL_ENV, covered_city
 from backend.main import app
-from ml.combined import POOLED_FEATURES
+from ml.combined import POOLED_FEATURES, fit_interval
 from ml.tests.test_combined import frame
 from ml.train import save, train
 
@@ -27,6 +27,16 @@ def fake_artifact(tmp_path_factory):
     directory = tmp_path_factory.mktemp("artifact")
     model = train({"DE": frame("DE", 200, 10.0), "PL": frame("PL", 200, 50.0)})
     save(model, {"model_version": "test", "validation": {"mae_eur": 78.753}}, directory)
+    return directory
+
+
+@pytest.fixture(scope="module")
+def artifact_with_range(tmp_path_factory):
+    """Like fake_artifact, plus the likely-range quantile models (#32)."""
+    directory = tmp_path_factory.mktemp("artifact")
+    data = {"DE": frame("DE", 200, 10.0), "PL": frame("PL", 200, 50.0)}
+    metadata = {"model_version": "test", "validation": {"mae_eur": 78.753}}
+    save(train(data), metadata, directory, fit_interval(data))
     return directory
 
 
@@ -127,3 +137,29 @@ def test_no_explanation_without_an_estimate(monkeypatch, fake_artifact, tmp_path
 
     assert outside["explanation"] is None
     assert unavailable["explanation"] is None
+
+
+def test_likely_range_surrounds_the_estimate(monkeypatch, artifact_with_range):
+    with client_with_model(monkeypatch, artifact_with_range) as client:
+        body = analyze(client, MARIBOR_APARTMENT)
+
+    rent_range = body["estimatedRentRange"]
+    assert isinstance(rent_range["lowCents"], int)
+    assert (
+        rent_range["lowCents"] <= body["estimatedRentCents"] <= rent_range["highCents"]
+    )
+
+
+def test_no_likely_range_without_an_estimate(monkeypatch, artifact_with_range):
+    with client_with_model(monkeypatch, artifact_with_range) as client:
+        body = analyze(client, {**MARIBOR_APARTMENT, **CELJE})
+
+    assert body["estimatedRentRange"] is None
+
+
+def test_artifact_from_before_the_range_still_estimates(monkeypatch, fake_artifact):
+    with client_with_model(monkeypatch, fake_artifact) as client:
+        body = analyze(client, MARIBOR_APARTMENT)
+
+    assert body["estimatedRentCents"] is not None
+    assert body["estimatedRentRange"] is None

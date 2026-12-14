@@ -6,8 +6,12 @@ excluding utilities and deposits). A missing value is null, never 0.
 
 Endpoints:
 - `POST /analyze`: AnalyzeRequest -> AnalyzeResponse (one whole Analysis)
-- `GET /geocode?q=...`: list[GeocodeResult]
-- `GET /model`: ModelInfo
+- `GET /geocode?q=...`: list[GeocodeResult]; 503 `geocoder_unavailable`
+- `GET /model`: ModelInfo; 503 `model_unavailable`
+
+`/analyze` and `/geocode` answer 429 `rate_limited` with a Retry-After header
+(seconds) when one client sends too many requests (#39). The error body is
+FastAPI's `{"detail": "<code>"}`.
 """
 
 from datetime import datetime
@@ -118,9 +122,18 @@ class Explanation(Schema):
     contributions: list[FeatureContribution]
 
 
+class RentRange(Schema):
+    # Likely range of the rent: the model's 10th to 90th percentile.
+    # Always low_cents <= estimated_rent_cents <= high_cents.
+    low_cents: int
+    high_cents: int
+
+
 class AnalyzeResponse(Schema):
     estimated_rent_cents: int | None
     estimate_unavailable_reason: EstimateUnavailableReason | None
+    # null whenever estimated_rent_cents is null, or the model has no range
+    estimated_rent_range: RentRange | None = None
     model_version: str | None  # null when the model is unavailable
     # Asking minus estimated rent; null if either is missing.
     rent_difference_cents: int | None

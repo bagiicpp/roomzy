@@ -313,3 +313,62 @@ Run 2026-12-13. Code: `ml/second_model.py`, run with `uv run python -m ml.second
 | Validation (EUR, n = 60) | +0.57 | −6.48 to +7.70 | 0.555 | 28 (47 %) |
 
 **Recommendation: keep gradient boosting.** The forest is better in-country, and the intervals exclude 0 in both countries (about 2 % lower MAE in Germany, 15 % in Poland). It ties on the Slovenian validation listings: +0.6 EUR with a CI that includes 0, so within noise. Slovenia is what the app serves and the only place the in-country gain could matter, so there is no evidence for retraining and republishing the artifact. Caveats on the in-country gain: the split is random by listing, so relisted apartments appear in both train and test (see #9), which favours a forest with 2-row leaves; a forest like this is also a much larger artifact than boosted trees (size not measured). If more validation listings later show the forest ahead, JovanObr can retrain with it. The ensemble of the two families was not tried.
+
+## Prediction interval (issue #32)
+
+Run 2026-12-14. Code: `ml/interval.py`, run with `uv run python -m ml.interval` (needs both datasets). The interval is used in production: `ml/train.py` saves it as `artifacts/rent_interval.joblib` and `/analyze` returns it as `estimatedRentRange`.
+
+**Setup.** Two `HistGradientBoostingRegressor` models with quantile loss, at the 10th and 90th percentile (`combined.QUANTILES`, `combined.fit_interval`). Everything else is the pooled point model's setup (#10): same cleaning, target (rent per m² relative to the city median), features, equal-weight-per-country sample weights and DE + PL averaging for Slovenian listings. The three models are fitted separately, so where a bound crosses the point estimate it is moved onto it (`combined.ordered_interval`); the range always contains the estimate. Averaging the two countries' quantiles is not itself a quantile of anything, so the coverage below is what says whether the range is honest. Fit on the 80 % training split (seed 42) for this report; no setting was chosen on the validation listings.
+
+**Coverage**, share of actual rents inside the range (nominal 80 %), and median range width:
+
+| Set | n | Coverage | Below / above the range | Median width |
+| --- | --- | --- | --- | --- |
+| Germany test (EUR) | 53,666 | 79.9 % | | 235 EUR |
+| Poland test (PLN) | 7,565 | 77.3 % | | 1,267 PLN |
+| Validation, Maribor | 30 | 76.7 % | 3.3 % / 20.0 % | 263 EUR |
+| Validation, Ljubljana | 30 | 93.3 % | 6.7 % / 0.0 % | 311 EUR |
+| Validation, all | 60 | 85.0 % | 5.0 % / 10.0 % | 308 EUR |
+
+The production interval (fit on all rows, `ml.train`) covers 88 % of the 60 validation listings.
+
+**Reading.** In-country coverage is close to the nominal 80 %. On Slovenian listings the range is honest overall but wide (about ±150 EUR around a typical 600 EUR rent): it is wide enough to absorb the domain shift rather than because the model is sure. The misses lean one way per city: Maribor asking rents land above the range 20 % of the time, Ljubljana's almost never, which matches the model underestimating Maribor more often (see #37). With 30 listings per city a coverage figure is ±8 points or so, so these are signs, not findings. Narrower quantiles (e.g. 20th–80th) were not tried.
+
+## Error analysis by segment (issue #37)
+
+Run 2026-12-14. Code: `ml/errors.py`, run with `uv run python -m ml.errors` (needs both datasets and the artifact in `artifacts/`). No model change.
+
+**Setup.** In-country test sets: the production setup fit on the 80 % training split (seed 42), as in #10 and #36. Validation listings: the production artifact (`pooled-2026-12-14`, the #32 retrain; its point model scores the same as `pooled-2026-12-08`). Segments: city; size (< 35, 35–50, 50–70, 70+ m²); rooms (1, 2, 3, 4+; 1.5 counts as 1); building age (before 1960, 1960–89, 1990–2009, 2010+); floor (ground, 1–3, 4+). Bin edges were fixed before looking at results. Missing values and the Germany placeholders (year 999 / 2090, floor 999) are their own "unknown" segment. The comparison is MAPE, not MAE, since rent and so MAE grow with size. A segment is **clearly worse** when it has at least 8 rows, the bootstrap 95 % CI of its MAPE lies above the set's overall MAPE, and its MAPE is at least 1.1 times the overall (with 50k test rows even a 0.5-point gap is "significant"). Bias is the mean of estimate minus actual (negative: the model estimates too low).
+
+**Clearly worse segments.**
+
+| Set | Overall MAPE | Segment | n | MAPE (95 % CI) | Bias |
+| --- | --- | --- | --- | --- | --- |
+| Germany test | 16.0 % | < 35 m² | 3,157 | 21.7 % (20.9–22.4) | −2 EUR |
+| Germany test | 16.0 % | 1 room | 6,160 | 19.9 % (19.4–20.5) | −1 EUR |
+| Poland test | 14.5 % | 70+ m² | 1,311 | 18.5 % (17.7–19.4) | −117 PLN |
+| Poland test | 14.5 % | 4+ rooms | 612 | 19.4 % (18.1–20.6) | −46 PLN |
+| Poland test | 14.5 % | 3 rooms | 1,884 | 16.0 % (15.4–16.5) | −78 PLN |
+| Poland test | 14.5 % | built before 1960 | 633 | 17.2 % (16.1–18.4) | −32 PLN |
+| Poland test | 14.5 % | building age unknown | 2,124 | 17.1 % (16.6–17.7) | −23 PLN |
+
+No validation segment is clearly worse: with 30 or fewer listings per segment every CI includes the overall 12.3 %. The ones that lean worse:
+
+| Validation segment | n | MAPE (95 % CI) | Bias |
+| --- | --- | --- | --- |
+| All | 60 | 12.3 % | |
+| Maribor | 30 | 13.2 % (8.8–18.6) | −42 EUR |
+| Ljubljana | 30 | 11.3 % (8.6–14.3) | +9 EUR |
+| < 35 m² | 26 | 15.2 % (10.7–20.2) | −46 EUR |
+| Built before 1960 | 9 | 18.5 % (8.3–29.7) | +58 EUR |
+| Floor unknown | 12 | 16.2 % (9.9–23.6) | +28 EUR |
+
+**Findings and recommendations.**
+
+1. **Small flats are the weak spot, and they are what students rent.** Under 35 m² is the worst size segment in Germany (21.7 % vs 16.0 %) and the worst on the validation listings (15.2 %, n = 26, underestimated by 46 EUR on average). A likely cause (not tested): small flats carry a per-flat premium that a per-m² target does not capture well. Recommendation: **UI caveat** for apartments under 35 m² ("estimates for small flats are less precise") next to the likely range from #32; worth a **feature to try** later (#34, or the m² per room feature from #35 on small flats only).
+2. **Maribor is underestimated.** Bias −42 EUR on Maribor and +9 on Ljubljana; Maribor rents land above the #32 likely range 20 % of the time. The model's Maribor output is scaled by the 2024 UIRS median of 11.28 EUR/m², which may lag current asking rents. Recommendation: re-check that median when #16 brings more Maribor listings before touching the model; no coverage limit.
+3. **Large flats (70+ m², 4+ rooms) are worse in Poland** and lean worse in Germany. Few students rent them; a **UI caveat** is enough, no coverage limit.
+4. **Unknown or old building age is worse in Poland** (17.1 % and 17.2 %). Recommendation: in the app, **prompt for the year built** when it is left empty; no model change.
+5. Floor does not matter much anywhere (all floor segments within 1 point in Germany and Poland).
+
+These limits go into the model card (#40).

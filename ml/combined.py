@@ -30,6 +30,8 @@ BEST_EFFORT = {
     "PL": BEST_EFFORT_CANDIDATES["hgb_deeper"],
 }
 SINGLE = {"DE": germany, "PL": poland}
+# Issue #32: the estimated rent's likely range, 10th to 90th percentile.
+QUANTILES = (0.1, 0.9)
 
 
 def pooled_features(x: pd.DataFrame, country: str) -> pd.DataFrame:
@@ -56,6 +58,33 @@ def fit_pooled(train: dict[str, pd.DataFrame], params: dict, estimator=None):
     )
     model.fit(x, y, sample_weight=weight * len(weight) / len(train))
     return model, medians
+
+
+def fit_interval(train: dict[str, pd.DataFrame]) -> dict:
+    """{quantile: pooled quantile model} for each of QUANTILES (issue #32).
+
+    Same data, target, features and weights as fit_pooled; only the loss changes.
+    """
+    return {
+        q: fit_pooled(
+            train,
+            {},
+            HistGradientBoostingRegressor(
+                loss="quantile", quantile=q, random_state=SEED
+            ),
+        )[0]
+        for q in QUANTILES
+    }
+
+
+def ordered_interval(
+    low: np.ndarray, point: np.ndarray, high: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Low and high widened where needed so that low <= point <= high.
+
+    The three models are fitted separately, so for a few inputs they can cross.
+    """
+    return np.minimum(low, point), np.maximum(high, point)
 
 
 def score_pooled(model, medians, test: dict[str, pd.DataFrame]) -> dict:

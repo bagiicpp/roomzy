@@ -110,6 +110,14 @@ export function AnalysisView({
             ) : (
               <Text variant="large">{t('common.perMonth', { value: euros(analysis.estimatedRentCents) })}</Text>
             )}
+            {analysis.estimatedRentCents != null && analysis.estimatedRentRange != null && (
+              <Text variant="muted">
+                {t('view.likelyRange', {
+                  low: euros(analysis.estimatedRentRange.lowCents),
+                  high: euros(analysis.estimatedRentRange.highCents),
+                })}
+              </Text>
+            )}
           </View>
         </View>
         {analysis.rentDifferenceCents != null && (

@@ -152,6 +152,7 @@ export const en = {
   'stepper.increase': 'Increase {label}',
   'stepper.value': '{label}: {value}',
 
+  'view.likelyRange': 'Likely {low} – {high}',
   'view.whyEstimate': 'Why this estimate',
   'view.whyBody':
     "How each factor moved this apartment's estimated rent. This is not the suitability score.",
@@ -336,6 +337,7 @@ export const sl: Record<Key, string> = {
   'stepper.increase': 'Povečaj: {label}',
   'stepper.value': '{label}: {value}',
 
+  'view.likelyRange': 'Verjetno {low} – {high}',
   'view.whyEstimate': 'Zakaj ta ocena',
   'view.whyBody':
     'Kako je posamezen dejavnik vplival na ocenjeno najemnino tega stanovanja. To ni ocena primernosti.',
