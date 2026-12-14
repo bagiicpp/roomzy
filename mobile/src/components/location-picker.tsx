@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { geocode, FIXTURES, type GeocodeResult } from '@/lib/api';
+import { t } from '@/lib/i18n';
 import { coveredCity, type PickedLocation } from '@/lib/apartment';
 
 const MIN_QUERY_LENGTH = 3;
@@ -67,25 +68,25 @@ export function LocationPicker({ value, onChange, error }: Props) {
 
   return (
     <View className="gap-2">
-      <Label nativeID="address">Address</Label>
+      <Label nativeID="address">{t('location.address')}</Label>
       <Input
         aria-labelledby="address"
-        placeholder="Search for an address"
+        placeholder={t('location.search')}
         autoCorrect={false}
         value={query}
         onChangeText={setQuery}
       />
       {searching && failed && (
         <Text className="text-sm text-destructive">
-          Address search failed. Check your connection and try again.
+          {t('location.searchFailed')}
         </Text>
       )}
-      {searching && results?.length === 0 && <Text variant="muted">No address found.</Text>}
+      {searching && results?.length === 0 && <Text variant="muted">{t('location.none')}</Text>}
       {searching && results?.map((r) => (
         <Pressable
           key={`${r.label}${r.latitude}${r.longitude}`}
           role="button"
-          aria-label={`Use address ${r.label}`}
+          aria-label={t('location.use', { label: r.label })}
           onPress={() => pick(r)}
           className="min-h-11 justify-center rounded-md border border-border bg-card px-3 py-2 active:bg-accent">
           <Text className="text-sm">{r.label}</Text>
@@ -101,24 +102,23 @@ export function LocationPicker({ value, onChange, error }: Props) {
             userInterfaceStyle={colorScheme}
             initialRegion={{ ...value, latitudeDelta: ZOOM, longitudeDelta: ZOOM }}
             onPress={(e) => movePin(e.nativeEvent.coordinate)}
-            accessibilityLabel="Map with the apartment pin. Tap the map to move the pin.">
+            accessibilityLabel={t('location.mapLabel')}>
             <Marker
               draggable
-              title="Apartment"
+              title={t('location.marker')}
               coordinate={value}
               onDragEnd={(e) => movePin(e.nativeEvent.coordinate)}
             />
           </MapView>
-          <Text variant="muted">Drag the pin or tap the map to fine-tune the location.</Text>
+          <Text variant="muted">{t('location.hint')}</Text>
           {city ? (
             <Text className="text-sm" aria-live="polite">
-              City: {city}
+              {t('location.city', { city })}
             </Text>
           ) : (
             <View className="rounded-md border border-border bg-accent p-3" aria-live="polite">
               <Text className="text-sm">
-                Outside coverage (Maribor and Ljubljana): no estimated rent will be given for this
-                location.
+                {t('location.outside')}
               </Text>
             </View>
           )}

@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { getPreferences, savePreferences } from '@/lib/database';
 import { DESTINATIONS } from '@/lib/destinations';
+import { t } from '@/lib/i18n';
 import {
   AMENITIES,
   DEFAULT_WEIGHTS,
@@ -22,10 +23,10 @@ import {
 import { cn } from '@/lib/utils';
 
 const WEIGHT_LABELS = [
-  ['affordability', 'Affordability'],
-  ['location', 'Location'],
-  ['size', 'Size'],
-  ['amenities', 'Amenities'],
+  ['affordability', t('component.affordability')],
+  ['location', t('component.location')],
+  ['size', t('component.size')],
+  ['amenities', t('component.amenities')],
 ] as const;
 
 export default function PreferencesScreen() {
@@ -64,33 +65,30 @@ export default function PreferencesScreen() {
       {onboarding && (
         <View className="gap-2">
           <Text className="font-display text-3xl" role="heading">
-            Welcome to Roomzy
+            {t('preferences.welcome')}
           </Text>
-          <Text variant="muted">
-            Tell us what you are looking for to get a suitability score. Every field is optional,
-            and you can change them later.
-          </Text>
+          <Text variant="muted">{t('preferences.welcomeBody')}</Text>
         </View>
       )}
       <View className="gap-2">
-        <Label nativeID="budget">Rent budget, € per month</Label>
+        <Label nativeID="budget">{t('preferences.budgetLabel')}</Label>
         <Input
           aria-labelledby="budget"
           keyboardType="number-pad"
-          placeholder="Not set"
+          placeholder={t('common.notSet')}
           value={form.budget}
           onChangeText={(budget) => update({ budget })}
         />
-        <Text variant="muted">Excluding utilities and deposit.</Text>
+        <Text variant="muted">{t('common.excludingUtilities')}</Text>
         {errors.budget && <Text className="text-sm text-destructive">{errors.budget}</Text>}
       </View>
 
       <View className="gap-2">
-        <Label nativeID="size">Target size, m²</Label>
+        <Label nativeID="size">{t('preferences.targetSizeLabel')}</Label>
         <Input
           aria-labelledby="size"
           keyboardType="decimal-pad"
-          placeholder="Not set"
+          placeholder={t('common.notSet')}
           value={form.targetSize}
           onChangeText={(targetSize) => update({ targetSize })}
         />
@@ -98,7 +96,7 @@ export default function PreferencesScreen() {
       </View>
 
       <View className="gap-2">
-        <Label>Destination</Label>
+        <Label>{t('common.destination')}</Label>
         {Object.entries(DESTINATIONS).map(([city, places]) => (
           <View key={city} className="gap-2">
             <Text variant="muted">{city}</Text>
@@ -123,8 +121,8 @@ export default function PreferencesScreen() {
       </View>
 
       <View className="gap-3">
-        <Label>Desired amenities</Label>
-        {AMENITIES.map(({ code, label }) => (
+        <Label>{t('preferences.desiredAmenities')}</Label>
+        {AMENITIES.map(({ code }) => (
           <View key={code} className="min-h-11 flex-row items-center gap-3">
             <Checkbox
               aria-labelledby={code}
@@ -132,18 +130,15 @@ export default function PreferencesScreen() {
               onCheckedChange={() => toggleAmenity(code)}
             />
             <Label nativeID={code} onPress={() => toggleAmenity(code)}>
-              {label}
+              {t(`amenity.${code}`)}
             </Label>
           </View>
         ))}
       </View>
 
       <View className="gap-3">
-        <Label>Score weights</Label>
-        <Text variant="muted">
-          How much each part counts toward the suitability score. They are relative, so they
-          need not add up to 100.
-        </Text>
+        <Label>{t('preferences.weights')}</Label>
+        <Text variant="muted">{t('preferences.weightsHint')}</Text>
         {WEIGHT_LABELS.map(([name, label]) => (
           <Stepper
             key={name}
@@ -156,16 +151,16 @@ export default function PreferencesScreen() {
           />
         ))}
         <Button variant="outline" onPress={() => update({ weights: DEFAULT_WEIGHTS })}>
-          <Text>Reset to defaults</Text>
+          <Text>{t('preferences.reset')}</Text>
         </Button>
       </View>
 
       <Button onPress={save}>
-        <Text>Save preferences</Text>
+        <Text>{t('preferences.save')}</Text>
       </Button>
       {onboarding && (
         <Button variant="ghost" onPress={() => router.back()}>
-          <Text>Skip for now</Text>
+          <Text>{t('preferences.skip')}</Text>
         </Button>
       )}
     </ScrollView>

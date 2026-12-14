@@ -13,6 +13,7 @@ import { useColorScheme } from 'nativewind';
 import { useEffect } from 'react';
 
 import { migrate } from '@/lib/database';
+import { t } from '@/lib/i18n';
 import { NAV_THEME } from '@/lib/theme';
 
 export default function RootLayout() {
@@ -37,9 +38,9 @@ export default function RootLayout() {
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="preferences" options={{ title: 'Preferences' }} />
-          <Stack.Screen name="compare" options={{ title: 'Compare' }} />
-          <Stack.Screen name="apartment/[id]" options={{ title: 'Apartment' }} />
+          <Stack.Screen name="preferences" options={{ title: t('screen.preferences') }} />
+          <Stack.Screen name="compare" options={{ title: t('screen.compare') }} />
+          <Stack.Screen name="apartment/[id]" options={{ title: t('screen.apartment') }} />
         </Stack>
         <PortalHost />
       </ThemeProvider>

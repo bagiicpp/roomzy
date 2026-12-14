@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { t } from '@/lib/i18n';
 import { listSaved, type SavedItem } from '@/lib/saved';
 
 const euros = (cents: number) => `€${Math.round(cents / 100)}`;
@@ -22,15 +23,15 @@ export default function Saved() {
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
       <Text className="font-display text-3xl" role="heading">
-        Saved apartments
+        {t('saved.title')}
       </Text>
       {items.length === 0 && (
         <View className="gap-3 rounded-lg bg-card p-4">
-          <Text variant="large">Nothing saved yet</Text>
-          <Text variant="muted">Analyze an apartment and save it to see it here.</Text>
+          <Text variant="large">{t('saved.emptyTitle')}</Text>
+          <Text variant="muted">{t('saved.emptyBody')}</Text>
           <Link href="/analyze" asChild>
             <Button>
-              <Text>Analyze an apartment</Text>
+              <Text>{t('common.analyzeApartment')}</Text>
             </Button>
           </Link>
         </View>
@@ -43,21 +44,27 @@ export default function Saved() {
           <Pressable className="gap-1 rounded-xl border border-border bg-card p-4">
             <Text variant="large">{item.locationLabel}</Text>
             <Text variant="muted">
-              Asking {item.askingRentCents == null ? 'not given' : `${euros(item.askingRentCents)} / mo`}
-              {' · '}
-              Estimated{' '}
-              {item.estimatedRentCents == null ? 'unavailable' : `${euros(item.estimatedRentCents)} / mo`}
+              {t('saved.rentLine', {
+                asking:
+                  item.askingRentCents == null
+                    ? t('common.notGiven')
+                    : t('common.perMonth', { value: euros(item.askingRentCents) }),
+                estimated:
+                  item.estimatedRentCents == null
+                    ? t('common.unavailable')
+                    : t('common.perMonth', { value: euros(item.estimatedRentCents) }),
+              })}
             </Text>
             <Text variant="muted">
-              {item.suitabilityScore == null ? 'No score' : `Score ${item.suitabilityScore.toFixed(1)} / 10`}
+              {item.suitabilityScore == null ? t('common.noScore') : t('saved.score', { value: item.suitabilityScore.toFixed(1) })}
             </Text>
-            {item.outdated && <Text className="text-sm text-destructive">Outdated</Text>}
+            {item.outdated && <Text className="text-sm text-destructive">{t('saved.outdated')}</Text>}
           </Pressable>
         </Link>
       ))}
       <Link href="/compare" asChild>
         <Button variant="outline">
-          <Text>Compare</Text>
+          <Text>{t('common.compare')}</Text>
         </Button>
       </Link>
     </ScrollView>

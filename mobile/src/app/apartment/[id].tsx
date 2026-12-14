@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { analyze } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
+import { t } from '@/lib/i18n';
 import { deleteApartment, loadSaved, replaceAnalysis, type SavedApartment } from '@/lib/saved';
 
 export default function Apartment() {
@@ -46,10 +47,10 @@ export default function Apartment() {
   }
 
   function confirmDelete() {
-    Alert.alert('Delete apartment?', 'The apartment and its Analysis are removed from this phone.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('apartment.deleteTitle'), t('apartment.deleteBody'), [
+      { text: t('apartment.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('apartment.delete'),
         style: 'destructive',
         onPress: async () => {
           await deleteApartment(db, id);
@@ -66,21 +67,21 @@ export default function Apartment() {
       </Text>
       {saved.outdated && (
         <View className="gap-3 rounded-xl border border-destructive p-4">
-          <Text className="text-destructive">Outdated: your preferences changed since this Analysis.</Text>
+          <Text className="text-destructive">{t('common.outdated')}</Text>
           {failed && (
             <Text className="text-sm text-destructive" role="alert">
-              Could not re-analyze. The saved Analysis is kept; check your connection and try again.
+              {t('apartment.reanalyzeFailed')}
             </Text>
           )}
           <Button onPress={reanalyze} disabled={loading}>
-            {loading ? <ActivityIndicator accessibilityLabel="Analyzing" /> : <Text>Re-analyze</Text>}
+            {loading ? <ActivityIndicator accessibilityLabel={t('common.analyzing')} /> : <Text>{t('apartment.reanalyze')}</Text>}
           </Button>
         </View>
       )}
       <AnalysisView apartment={saved.apartment} analysis={saved.analysis} />
       {saved.analysis.explanation && <ModelImportance />}
       <Button variant="outline" onPress={confirmDelete}>
-        <Text>Delete</Text>
+        <Text>{t('apartment.delete')}</Text>
       </Button>
     </ScrollView>
   );

@@ -12,35 +12,45 @@ import type {
   TravelMode,
   TravelTimesUnavailableReason,
 } from '@/lib/api';
+import { t } from '@/lib/i18n';
 
 const COMPONENT_LABELS: Record<ScoreComponentName, string> = {
-  affordability: 'Affordability',
-  size: 'Size',
-  location: 'Location',
-  amenities: 'Amenities',
+  affordability: t('component.affordability'),
+  size: t('component.size'),
+  location: t('component.location'),
+  amenities: t('component.amenities'),
 };
 const COMPONENT_UNAVAILABLE: Record<ComponentUnavailableReason, string> = {
-  preference_not_set: 'Set in preferences',
-  data_unavailable: 'No data',
+  preference_not_set: t('unavailable.preference_not_set'),
+  data_unavailable: t('unavailable.data_unavailable'),
 };
 const MODE_LABELS: Record<TravelMode, string> = {
-  walk: 'Walk',
-  bike: 'Bike',
-  transit: 'Public transport',
-  car: 'Car',
+  walk: t('mode.walk'),
+  bike: t('mode.bike'),
+  transit: t('mode.transit'),
+  car: t('mode.car'),
 };
 const CATEGORY_LABELS: Record<ServiceCategory, string> = {
-  grocery: 'Grocery store',
-  transit_stop: 'Public transport stop',
-  pharmacy: 'Pharmacy',
-  gym: 'Gym',
+  grocery: t('category.grocery'),
+  transit_stop: t('category.transit_stop'),
+  pharmacy: t('category.pharmacy'),
+  gym: t('category.gym'),
 };
 const TRAVEL_UNAVAILABLE: Record<TravelTimesUnavailableReason, string> = {
-  destination_not_set: 'Set a destination in preferences to see travel times.',
-  provider_unavailable: 'Travel times are temporarily unavailable.',
+  destination_not_set: t('unavailable.destination_not_set'),
+  provider_unavailable: t('unavailable.travel_provider_unavailable'),
 };
 const SERVICES_UNAVAILABLE: Record<NearbyServicesUnavailableReason, string> = {
-  provider_unavailable: 'Nearby services are temporarily unavailable.',
+  provider_unavailable: t('unavailable.services_provider_unavailable'),
+};
+// The backend sends these English group names (EXPLANATION_GROUPS); unknown names are shown as sent.
+const FEATURE_LABELS: Record<string, string> = {
+  Size: t('group.size'),
+  Rooms: t('group.rooms'),
+  Floor: t('group.floor'),
+  'Building age': t('group.buildingAge'),
+  'Balcony and lift': t('group.balconyAndLift'),
+  Location: t('group.location'),
 };
 
 /** Whole euros per month; cents are not shown. */
@@ -51,8 +61,8 @@ const signedEuros = (cents: number) => `${cents < 0 ? '−' : '+'}€${Math.roun
 
 function rentBadge(differenceCents: number): string {
   const diff = Math.round(Math.abs(differenceCents) / 100);
-  if (diff === 0) return 'Asking rent matches the estimate';
-  return `Asking rent is ${euros(Math.abs(differenceCents))} ${differenceCents > 0 ? 'above' : 'below'} estimate`;
+  if (diff === 0) return t('view.rentMatches');
+  return t(differenceCents > 0 ? 'view.rentAbove' : 'view.rentBelow', { value: euros(Math.abs(differenceCents)) });
 }
 
 const maxContribution = (e: Explanation) =>
@@ -78,49 +88,47 @@ export function AnalysisView({
   const { suitability, location, explanation } = analysis;
   const estimateUnavailable =
     analysis.estimateUnavailableReason === 'outside_coverage'
-      ? 'Roomzy only estimates rent in Maribor and Ljubljana.'
-      : 'The estimate is temporarily unavailable.';
+      ? t('view.outsideCoverage')
+      : t('view.estimateUnavailable');
 
   return (
     <View className="gap-4">
-      <Section title="Rent">
+      <Section title={t('common.rent')}>
         <View className="flex-row gap-4">
           <View className="flex-1 gap-1">
-            <Text variant="muted">Asking rent</Text>
+            <Text variant="muted">{t('common.askingRent')}</Text>
             <Text variant="large">
               {apartment.askingRentCents == null
-                ? 'Not given'
-                : `${euros(apartment.askingRentCents)} / mo`}
+                ? t('common.notGiven')
+                : t('common.perMonth', { value: euros(apartment.askingRentCents) })}
             </Text>
           </View>
           <View className="flex-1 gap-1">
-            <Text variant="muted">Estimated rent</Text>
+            <Text variant="muted">{t('common.estimatedRent')}</Text>
             {analysis.estimatedRentCents == null ? (
               <Text className="text-sm">{estimateUnavailable}</Text>
             ) : (
-              <Text variant="large">{euros(analysis.estimatedRentCents)} / mo</Text>
+              <Text variant="large">{t('common.perMonth', { value: euros(analysis.estimatedRentCents) })}</Text>
             )}
           </View>
         </View>
         {analysis.rentDifferenceCents != null && (
           <Text className="font-sans-medium">{rentBadge(analysis.rentDifferenceCents)}</Text>
         )}
-        <Text variant="muted">Excluding utilities and deposit.</Text>
+        <Text variant="muted">{t('common.excludingUtilities')}</Text>
       </Section>
 
       {analysis.estimatedRentCents != null && explanation != null && (
-        <Section title="Why this estimate">
-          <Text variant="muted">
-            How each factor moved this apartment&apos;s estimated rent. This is not the suitability score.
-          </Text>
+        <Section title={t('view.whyEstimate')}>
+          <Text variant="muted">{t('view.whyBody')}</Text>
           <View className="flex-row justify-between">
-            <Text>Typical rent for this size in this city</Text>
+            <Text>{t('view.typicalRent')}</Text>
             <Text>{euros(explanation.baseRentCents)}</Text>
           </View>
           {explanation.contributions.map((c) => (
             <View key={c.feature} className="gap-1">
               <View className="flex-row justify-between">
-                <Text>{c.feature}</Text>
+                <Text>{FEATURE_LABELS[c.feature] ?? c.feature}</Text>
                 <Text>{signedEuros(c.contributionCents)}</Text>
               </View>
               <View className="h-2 overflow-hidden rounded-full bg-muted">
@@ -134,29 +142,31 @@ export function AnalysisView({
             </View>
           ))}
           <View className="flex-row justify-between border-t border-border pt-2">
-            <Text className="font-sans-semibold">Estimated rent</Text>
-            <Text className="font-sans-semibold">{euros(analysis.estimatedRentCents)} / mo</Text>
+            <Text className="font-sans-semibold">{t('common.estimatedRent')}</Text>
+            <Text className="font-sans-semibold">
+              {t('common.perMonth', { value: euros(analysis.estimatedRentCents) })}
+            </Text>
           </View>
         </Section>
       )}
 
-      <Section title="Suitability score">
+      <Section title={t('common.suitabilityScore')}>
         {suitability.score == null ? (
-          <Text>No suitability score could be computed.</Text>
+          <Text>{t('view.noScoreComputed')}</Text>
         ) : (
-          <Text variant="h3">{suitability.score.toFixed(1)} / 10</Text>
+          <Text variant="h3">{t('common.outOf10', { value: suitability.score.toFixed(1) })}</Text>
         )}
         {suitability.components.map((c) => (
           <View key={c.name} className="gap-1">
             <View className="flex-row justify-between">
               <Text>
                 {COMPONENT_LABELS[c.name]}{' '}
-                <Text variant="muted">(weight {Math.round(c.weight * 100)}%)</Text>
+                <Text variant="muted">({t('view.weight', { n: Math.round(c.weight * 100) })})</Text>
               </Text>
               <Text className={c.value == null ? 'text-muted-foreground' : undefined}>
                 {c.value == null
                   ? COMPONENT_UNAVAILABLE[c.unavailableReason ?? 'data_unavailable']
-                  : `${c.value.toFixed(1)} / 10`}
+                  : t('common.outOf10', { value: c.value.toFixed(1) })}
               </Text>
             </View>
             {c.value != null && (
@@ -168,21 +178,21 @@ export function AnalysisView({
         ))}
       </Section>
 
-      <Section title="Location and nearby services">
-        <Text variant="large">Travel to your destination</Text>
+      <Section title={t('view.locationSection')}>
+        <Text variant="large">{t('view.travel')}</Text>
         {location.travelTimes == null ? (
           <Text variant="muted">
             {TRAVEL_UNAVAILABLE[location.travelTimesUnavailableReason ?? 'provider_unavailable']}
           </Text>
         ) : (
-          location.travelTimes.map((t) => (
-            <View key={t.mode} className="flex-row justify-between">
-              <Text>{MODE_LABELS[t.mode]}</Text>
-              <Text>{Math.round(t.minutes)} min</Text>
+          location.travelTimes.map((tt) => (
+            <View key={tt.mode} className="flex-row justify-between">
+              <Text>{MODE_LABELS[tt.mode]}</Text>
+              <Text>{t('common.minutes', { n: Math.round(tt.minutes) })}</Text>
             </View>
           ))
         )}
-        <Text variant="large">Nearby services</Text>
+        <Text variant="large">{t('view.nearby')}</Text>
         {location.nearbyServices == null ? (
           <Text variant="muted">
             {
@@ -196,13 +206,18 @@ export function AnalysisView({
             <View key={s.category} className="gap-0.5">
               <View className="flex-row justify-between">
                 <Text>{CATEGORY_LABELS[s.category]}</Text>
-                <Text>{s.count === 0 ? 'None within 1 km' : `${s.count} within 1 km`}</Text>
+                <Text>{s.count === 0 ? t('view.noneWithinKm') : t('compare.withinKm', { n: s.count })}</Text>
               </View>
               {s.count > 0 && (s.nearestName != null || s.nearestDistanceM != null) && (
                 <Text variant="muted">
-                  Nearest: {[s.nearestName, s.nearestDistanceM != null && `${Math.round(s.nearestDistanceM)} m walk`]
-                    .filter(Boolean)
-                    .join(', ')}
+                  {t('view.nearest', {
+                    value: [
+                      s.nearestName,
+                      s.nearestDistanceM != null && t('view.walkMeters', { n: Math.round(s.nearestDistanceM) }),
+                    ]
+                      .filter(Boolean)
+                      .join(', '),
+                  })}
                 </Text>
               )}
             </View>
@@ -216,8 +231,8 @@ export function AnalysisView({
       </Section>
 
       <Text variant="muted">
-        Analyzed {new Date(analysis.analyzedAt).toLocaleString()}
-        {analysis.modelVersion != null && ` · Model ${analysis.modelVersion}`}
+        {t('view.analyzedAt', { date: new Date(analysis.analyzedAt).toLocaleString() })}
+        {analysis.modelVersion != null && t('view.model', { version: analysis.modelVersion })}
       </Text>
     </View>
   );

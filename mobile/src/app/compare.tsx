@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Text } from '@/components/ui/text';
 import type { ScoreComponentName, ServiceCategory, TravelMode } from '@/lib/api';
+import { t } from '@/lib/i18n';
 import { AMENITIES } from '@/lib/preferences';
 import { listSaved, loadSaved, type SavedApartment, type SavedItem } from '@/lib/saved';
 
@@ -14,22 +15,22 @@ const euros = (cents: number) => `€${Math.round(cents / 100)}`;
 
 // Same labels as analysis-view.tsx.
 const COMPONENT_LABELS: Record<ScoreComponentName, string> = {
-  affordability: 'Affordability',
-  size: 'Size',
-  location: 'Location',
-  amenities: 'Amenities',
+  affordability: t('component.affordability'),
+  size: t('component.size'),
+  location: t('component.location'),
+  amenities: t('component.amenities'),
 };
 const MODE_LABELS: Record<TravelMode, string> = {
-  walk: 'Walk',
-  bike: 'Bike',
-  transit: 'Public transport',
-  car: 'Car',
+  walk: t('mode.walk'),
+  bike: t('mode.bike'),
+  transit: t('mode.transit'),
+  car: t('mode.car'),
 };
 const CATEGORY_LABELS: Record<ServiceCategory, string> = {
-  grocery: 'Grocery store',
-  transit_stop: 'Public transport stop',
-  pharmacy: 'Pharmacy',
-  gym: 'Gym',
+  grocery: t('category.grocery'),
+  transit_stop: t('category.transit_stop'),
+  pharmacy: t('category.pharmacy'),
+  gym: t('category.gym'),
 };
 
 type Pair = [SavedApartment, SavedApartment];
@@ -43,51 +44,57 @@ function rows(pair: Pair, label: string, f: (s: SavedApartment) => string): Row 
 function buildRows(pair: Pair): { title: string; rows: Row[] }[] {
   const score = (name: ScoreComponentName) => (s: SavedApartment) => {
     const c = s.analysis.suitability.components.find((x) => x.name === name);
-    if (!c || c.value == null) return 'No data';
-    return `${c.value.toFixed(1)} / 10`;
+    if (!c || c.value == null) return t('common.noData');
+    return t('common.outOf10', { value: c.value.toFixed(1) });
   };
   const travel = (mode: TravelMode) => (s: SavedApartment) => {
-    const t = s.analysis.location.travelTimes?.find((x) => x.mode === mode);
-    return t ? `${Math.round(t.minutes)} min` : 'Unavailable';
+    const tt = s.analysis.location.travelTimes?.find((x) => x.mode === mode);
+    return tt ? t('common.minutes', { n: Math.round(tt.minutes) }) : t('common.unavailable');
   };
   const service = (category: ServiceCategory) => (s: SavedApartment) => {
     const n = s.analysis.location.nearbyServices?.find((x) => x.category === category);
-    return n ? `${n.count} within 1 km` : 'Unavailable';
+    return n ? t('compare.withinKm', { n: n.count }) : t('common.unavailable');
   };
   const amenity = (code: (typeof AMENITIES)[number]['code']) => (s: SavedApartment) => {
     const has = s.apartment.amenities?.[code];
-    return has === undefined ? 'Not sure' : has ? 'Yes' : 'No';
+    return has === undefined ? t('common.notSure') : has ? t('common.yes') : t('common.no');
   };
-  const orDash = (v: number | null | undefined, unit = '') => (v == null ? 'Not given' : `${v}${unit}`);
+  const orDash = (v: number | null | undefined, unit = '') => (v == null ? t('common.notGiven') : `${v}${unit}`);
 
   return [
     {
-      title: 'Rent',
+      title: t('common.rent'),
       rows: [
-        rows(pair, 'Asking rent', (s) =>
-          s.apartment.askingRentCents == null ? 'Not given' : `${euros(s.apartment.askingRentCents)} / mo`,
+        rows(pair, t('common.askingRent'), (s) =>
+          s.apartment.askingRentCents == null
+            ? t('common.notGiven')
+            : t('common.perMonth', { value: euros(s.apartment.askingRentCents) }),
         ),
-        rows(pair, 'Estimated rent', (s) =>
-          s.analysis.estimatedRentCents == null ? 'Unavailable' : `${euros(s.analysis.estimatedRentCents)} / mo`,
+        rows(pair, t('common.estimatedRent'), (s) =>
+          s.analysis.estimatedRentCents == null
+            ? t('common.unavailable')
+            : t('common.perMonth', { value: euros(s.analysis.estimatedRentCents) }),
         ),
       ],
     },
     {
-      title: 'Characteristics',
+      title: t('compare.characteristics'),
       rows: [
-        rows(pair, 'Size', (s) => `${s.apartment.sizeM2} m²`),
-        rows(pair, 'Rooms', (s) => String(s.apartment.rooms)),
-        rows(pair, 'Floor', (s) => orDash(s.apartment.floor)),
-        rows(pair, 'Building floors', (s) => orDash(s.apartment.buildingFloors)),
-        rows(pair, 'Year built', (s) => orDash(s.apartment.yearBuilt)),
-        ...AMENITIES.map((a) => rows(pair, a.label, amenity(a.code))),
+        rows(pair, t('common.size'), (s) => `${s.apartment.sizeM2} m²`),
+        rows(pair, t('common.rooms'), (s) => String(s.apartment.rooms)),
+        rows(pair, t('common.floor'), (s) => orDash(s.apartment.floor)),
+        rows(pair, t('common.buildingFloors'), (s) => orDash(s.apartment.buildingFloors)),
+        rows(pair, t('common.yearBuilt'), (s) => orDash(s.apartment.yearBuilt)),
+        ...AMENITIES.map((a) => rows(pair, t(`amenity.${a.code}`), amenity(a.code))),
       ],
     },
     {
-      title: 'Suitability score',
+      title: t('common.suitabilityScore'),
       rows: [
-        rows(pair, 'Score', (s) =>
-          s.analysis.suitability.score == null ? 'No score' : `${s.analysis.suitability.score.toFixed(1)} / 10`,
+        rows(pair, t('compare.score'), (s) =>
+          s.analysis.suitability.score == null
+            ? t('common.noScore')
+            : t('common.outOf10', { value: s.analysis.suitability.score.toFixed(1) }),
         ),
         ...(Object.keys(COMPONENT_LABELS) as ScoreComponentName[]).map((n) =>
           rows(pair, COMPONENT_LABELS[n], score(n)),
@@ -95,9 +102,9 @@ function buildRows(pair: Pair): { title: string; rows: Row[] }[] {
       ],
     },
     {
-      title: 'Location',
+      title: t('common.location'),
       rows: [
-        ...(Object.keys(MODE_LABELS) as TravelMode[]).map((m) => rows(pair, `${MODE_LABELS[m]} to destination`, travel(m))),
+        ...(Object.keys(MODE_LABELS) as TravelMode[]).map((m) => rows(pair, t('compare.toDestination', { mode: MODE_LABELS[m] }), travel(m))),
         ...(Object.keys(CATEGORY_LABELS) as ServiceCategory[]).map((c) => rows(pair, CATEGORY_LABELS[c], service(c))),
       ],
     },
@@ -127,18 +134,18 @@ export default function Compare() {
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
-      <Text className="font-display text-3xl" role="heading">Compare apartments</Text>
+      <Text className="font-display text-3xl" role="heading">{t('compare.title')}</Text>
       {items.length < 2 ? (
         <>
-          <Text variant="muted">Save at least two apartments to compare them. You have {items.length} saved.</Text>
+          <Text variant="muted">{t('compare.needTwo', { n: items.length })}</Text>
           <Link href="/analyze" asChild>
             <Button>
-              <Text>Analyze an apartment</Text>
+              <Text>{t('common.analyzeApartment')}</Text>
             </Button>
           </Link>
         </>
       ) : (
-        <Text variant="muted">Pick two saved apartments to compare.</Text>
+        <Text variant="muted">{t('compare.pick')}</Text>
       )}
       {items.map((item) => (
         <Pressable
@@ -162,7 +169,7 @@ export default function Compare() {
                 <Text className="font-sans-semibold">{s.locationLabel}</Text>
                 {s.outdated && (
                   <Text className="text-sm text-destructive">
-                    Outdated: your preferences changed since this Analysis.
+                    {t('common.outdated')}
                   </Text>
                 )}
               </View>
@@ -182,7 +189,7 @@ export default function Compare() {
               ))}
             </View>
           ))}
-          <Text variant="muted">Rents exclude utilities and deposit. Services counted within 1 km.</Text>
+          <Text variant="muted">{t('compare.note')}</Text>
         </>
       )}
     </ScrollView>
