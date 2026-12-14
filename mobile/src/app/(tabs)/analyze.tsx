@@ -236,7 +236,7 @@ export default function Analyze() {
                     aria-label={`${label}: ${choice.label}`}
                     onPress={() => setAmenity(code, choice.value)}
                     className={cn(
-                      'rounded-md border border-border bg-card px-3 py-2',
+                      'min-h-11 justify-center rounded-md border border-border bg-card px-3 py-2',
                       selected && 'border-primary bg-accent',
                     )}>
                     <Text className="text-sm">{choice.label}</Text>
@@ -251,7 +251,7 @@ export default function Analyze() {
       <View className="gap-3">
         <Label>Amenities</Label>
         {AMENITIES.filter((a) => !DETAIL_CODES.includes(a.code)).map(({ code, label }) => (
-          <View key={code} className="flex-row items-center gap-3">
+          <View key={code} className="min-h-11 flex-row items-center gap-3">
             <Checkbox
               aria-labelledby={code}
               checked={form.amenities[code] === true}

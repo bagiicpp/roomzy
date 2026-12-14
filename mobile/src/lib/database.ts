@@ -11,6 +11,7 @@ export async function migrate(db: SQLiteDatabase) {
   if (version < 2) await migrateToV2(db);
   if (version < 3) await migrateToV3(db);
   if (version < 4) await migrateToV4(db);
+  if (version < 5) await migrateToV5(db);
 }
 
 async function migrateToV1(db: SQLiteDatabase) {
@@ -132,6 +133,25 @@ async function migrateToV4(db: SQLiteDatabase) {
       PRAGMA user_version = 4;
     `);
   });
+}
+
+/** Single-row flag: the first-launch preferences prompt was shown (saved or skipped). */
+async function migrateToV5(db: SQLiteDatabase) {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.execAsync(`
+      CREATE TABLE onboarding (id INTEGER PRIMARY KEY CHECK (id = 1), seen_at TEXT NOT NULL);
+      PRAGMA user_version = 5;
+    `);
+  });
+}
+
+/** True once the first-launch preferences prompt has been shown. */
+export async function hasSeenOnboarding(db: SQLiteDatabase): Promise<boolean> {
+  return (await db.getFirstAsync('SELECT 1 FROM onboarding WHERE id = 1')) !== null;
+}
+
+export async function markOnboardingSeen(db: SQLiteDatabase) {
+  await db.runAsync('INSERT OR IGNORE INTO onboarding (id, seen_at) VALUES (1, ?)', new Date().toISOString());
 }
 
 type PreferencesRow = {

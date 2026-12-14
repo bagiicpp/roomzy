@@ -1,7 +1,7 @@
 import { Link, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
@@ -21,8 +21,20 @@ export default function Saved() {
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
-      <Text className="font-display text-3xl">Saved apartments</Text>
-      {items.length === 0 && <Text variant="muted">Apartments you analyze and save appear here.</Text>}
+      <Text className="font-display text-3xl" role="heading">
+        Saved apartments
+      </Text>
+      {items.length === 0 && (
+        <View className="gap-3 rounded-lg bg-card p-4">
+          <Text variant="large">Nothing saved yet</Text>
+          <Text variant="muted">Analyze an apartment and save it to see it here.</Text>
+          <Link href="/analyze" asChild>
+            <Button>
+              <Text>Analyze an apartment</Text>
+            </Button>
+          </Link>
+        </View>
+      )}
       {items.map((item) => (
         <Link
           key={item.id}

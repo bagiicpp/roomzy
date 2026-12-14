@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -30,6 +30,7 @@ const WEIGHT_LABELS = [
 
 export default function PreferencesScreen() {
   const db = useSQLiteContext();
+  const { onboarding } = useLocalSearchParams<{ onboarding?: string }>();
   const [form, setForm] = useState<PreferencesForm | null>(null);
   const [errors, setErrors] = useState<Partial<Record<'budget' | 'targetSize', string>>>({});
 
@@ -60,6 +61,17 @@ export default function PreferencesScreen() {
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
+      {onboarding && (
+        <View className="gap-2">
+          <Text className="font-display text-3xl" role="heading">
+            Welcome to Roomzy
+          </Text>
+          <Text variant="muted">
+            Tell us what you are looking for to get a suitability score. Every field is optional,
+            and you can change them later.
+          </Text>
+        </View>
+      )}
       <View className="gap-2">
         <Label nativeID="budget">Rent budget, € per month</Label>
         <Input
@@ -99,7 +111,7 @@ export default function PreferencesScreen() {
                   aria-checked={selected}
                   onPress={() => update({ destination: selected ? null : place })}
                   className={cn(
-                    'rounded-md border border-border bg-card px-3 py-2',
+                    'min-h-11 justify-center rounded-md border border-border bg-card px-3 py-2',
                     selected && 'border-primary bg-accent',
                   )}>
                   <Text className="text-sm">{place.label}</Text>
@@ -113,7 +125,7 @@ export default function PreferencesScreen() {
       <View className="gap-3">
         <Label>Desired amenities</Label>
         {AMENITIES.map(({ code, label }) => (
-          <View key={code} className="flex-row items-center gap-3">
+          <View key={code} className="min-h-11 flex-row items-center gap-3">
             <Checkbox
               aria-labelledby={code}
               checked={form.amenities.includes(code)}
@@ -151,6 +163,11 @@ export default function PreferencesScreen() {
       <Button onPress={save}>
         <Text>Save preferences</Text>
       </Button>
+      {onboarding && (
+        <Button variant="ghost" onPress={() => router.back()}>
+          <Text>Skip for now</Text>
+        </Button>
+      )}
     </ScrollView>
   );
 }

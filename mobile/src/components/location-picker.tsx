@@ -87,7 +87,7 @@ export function LocationPicker({ value, onChange, error }: Props) {
           role="button"
           aria-label={`Use address ${r.label}`}
           onPress={() => pick(r)}
-          className="rounded-md border border-border bg-card px-3 py-2 active:bg-accent">
+          className="min-h-11 justify-center rounded-md border border-border bg-card px-3 py-2 active:bg-accent">
           <Text className="text-sm">{r.label}</Text>
         </Pressable>
       ))}
