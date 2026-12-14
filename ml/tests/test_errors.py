@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from ml.errors import UNKNOWN, by_segment, segments
+from ml.errors import OTHER_CITIES, UNKNOWN, by_segment, city_labels, segments
 
 
 def frame(**columns):
@@ -63,3 +63,11 @@ def test_a_tiny_but_certain_gap_is_not_clearly_worse():
     table = by_segment(labels, estimate, actual).set_index("segment")
 
     assert not table.loc["A", "clearly_worse"]
+
+
+def test_small_cities_are_pooled():
+    cities = pd.Series(["Berlin"] * 3 + ["Bonn"] * 2 + ["Ulm"])
+
+    assert list(city_labels(cities, top=2)) == ["Berlin"] * 3 + ["Bonn"] * 2 + [
+        OTHER_CITIES
+    ]

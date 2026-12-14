@@ -338,14 +338,21 @@ The production interval (fit on all rows, `ml.train`) covers 88 % of the 60 vali
 
 Run 2026-12-14. Code: `ml/errors.py`, run with `uv run python -m ml.errors` (needs both datasets and the artifact in `artifacts/`). No model change.
 
-**Setup.** In-country test sets: the production setup fit on the 80 % training split (seed 42), as in #10 and #36. Validation listings: the production artifact (`pooled-2026-12-14`, the #32 retrain; its point model scores the same as `pooled-2026-12-08`). Segments: city; size (< 35, 35–50, 50–70, 70+ m²); rooms (1, 2, 3, 4+; 1.5 counts as 1); building age (before 1960, 1960–89, 1990–2009, 2010+); floor (ground, 1–3, 4+). Bin edges were fixed before looking at results. Missing values and the Germany placeholders (year 999 / 2090, floor 999) are their own "unknown" segment. The comparison is MAPE, not MAE, since rent and so MAE grow with size. A segment is **clearly worse** when it has at least 8 rows, the bootstrap 95 % CI of its MAPE lies above the set's overall MAPE, and its MAPE is at least 1.1 times the overall (with 50k test rows even a 0.5-point gap is "significant"). Bias is the mean of estimate minus actual (negative: the model estimates too low).
+**Setup.** In-country test sets: the production setup fit on the 80 % training split (seed 42), as in #10 and #36. Validation listings: the production artifact (`pooled-2026-12-14`, the #32 retrain; its point model scores the same as `pooled-2026-12-08`). Segments: city (in the test sets, the 10 cities with the most test rows, the rest pooled as "other cities": Germany has 419 cities, Poland 15); size (< 35, 35–50, 50–70, 70+ m²); rooms (1, 2, 3, 4+; 1.5 counts as 1); building age (before 1960, 1960–89, 1990–2009, 2010+); floor (ground, 1–3, 4+). Bin edges were fixed before looking at results. Missing values and the Germany placeholders (year 999 / 2090, floor 999) are their own "unknown" segment. The comparison is MAPE, not MAE, since rent and so MAE grow with size. A segment is **clearly worse** when it has at least 8 rows, the bootstrap 95 % CI of its MAPE lies above the set's overall MAPE, and its MAPE is at least 1.1 times the overall (with 50k test rows even a 0.5-point gap is "significant"). Bias is the mean of estimate minus actual (negative: the model estimates too low).
 
 **Clearly worse segments.**
 
 | Set | Overall MAPE | Segment | n | MAPE (95 % CI) | Bias |
 | --- | --- | --- | --- | --- | --- |
+| Germany test | 16.0 % | München | 954 | 28.8 % (27.1–30.5) | +193 EUR |
+| Germany test | 16.0 % | Berlin | 2,089 | 26.9 % (25.9–27.9) | +12 EUR |
+| Germany test | 16.0 % | Frankfurt am Main | 799 | 26.6 % (25.1–27.9) | +95 EUR |
+| Germany test | 16.0 % | Hamburg | 800 | 23.4 % (22.0–24.8) | +47 EUR |
 | Germany test | 16.0 % | < 35 m² | 3,157 | 21.7 % (20.9–22.4) | −2 EUR |
 | Germany test | 16.0 % | 1 room | 6,160 | 19.9 % (19.4–20.5) | −1 EUR |
+| Poland test | 14.5 % | Katowice | 259 | 20.5 % (18.2–23.0) | +165 PLN |
+| Poland test | 14.5 % | Bydgoszcz | 140 | 18.0 % (15.4–20.5) | +159 PLN |
+| Poland test | 14.5 % | other cities (5) | 328 | 16.2 % (14.8–17.7) | +55 PLN |
 | Poland test | 14.5 % | 70+ m² | 1,311 | 18.5 % (17.7–19.4) | −117 PLN |
 | Poland test | 14.5 % | 4+ rooms | 612 | 19.4 % (18.1–20.6) | −46 PLN |
 | Poland test | 14.5 % | 3 rooms | 1,884 | 16.0 % (15.4–16.5) | −78 PLN |
@@ -365,10 +372,11 @@ No validation segment is clearly worse: with 30 or fewer listings per segment ev
 
 **Findings and recommendations.**
 
-1. **Small flats are the weak spot, and they are what students rent.** Under 35 m² is the worst size segment in Germany (21.7 % vs 16.0 %) and the worst on the validation listings (15.2 %, n = 26, underestimated by 46 EUR on average). A likely cause (not tested): small flats carry a per-flat premium that a per-m² target does not capture well. Recommendation: **UI caveat** for apartments under 35 m² ("estimates for small flats are less precise") next to the likely range from #32; worth a **feature to try** later (#34, or the m² per room feature from #35 on small flats only).
-2. **Maribor is underestimated.** Bias −42 EUR on Maribor and +9 on Ljubljana; Maribor rents land above the #32 likely range 20 % of the time. The model's Maribor output is scaled by the 2024 UIRS median of 11.28 EUR/m², which may lag current asking rents. Recommendation: re-check that median when #16 brings more Maribor listings before touching the model; no coverage limit.
-3. **Large flats (70+ m², 4+ rooms) are worse in Poland** and lean worse in Germany. Few students rent them; a **UI caveat** is enough, no coverage limit.
-4. **Unknown or old building age is worse in Poland** (17.1 % and 17.2 %). Recommendation: in the app, **prompt for the year built** when it is left empty; no model change.
-5. Floor does not matter much anywhere (all floor segments within 1 point in Germany and Poland).
+1. **The largest, most expensive German cities are the worst of all** (München 28.8 %, Berlin 26.9 %, Frankfurt 26.6 %, Hamburg 23.4 %, against 16.0 % overall); smaller cities such as Chemnitz and Magdeburg are near 11 %. Rents within a big city vary most with location, and the Germany data has no coordinates, so the model only knows the city median. Ljubljana, the more expensive covered city, does not show this on the validation listings (11.3 %), but it is a reason to try **location features** (#34). In Poland Katowice and Bydgoszcz are worse, without a clear pattern; Warszawa is underestimated (bias −206 PLN) but not worse in MAPE.
+2. **Small flats are the weak spot, and they are what students rent.** Under 35 m² is the worst size segment in Germany (21.7 % vs 16.0 %) and the worst on the validation listings (15.2 %, n = 26, underestimated by 46 EUR on average). A likely cause (not tested): small flats carry a per-flat premium that a per-m² target does not capture well. Recommendation: **UI caveat** for apartments under 35 m² ("estimates for small flats are less precise") next to the likely range from #32; worth a **feature to try** later (#34, or the m² per room feature from #35 on small flats only).
+3. **Maribor is underestimated.** Bias −42 EUR on Maribor and +9 on Ljubljana; Maribor rents land above the #32 likely range 20 % of the time. The model's Maribor output is scaled by the 2024 UIRS median of 11.28 EUR/m², which may lag current asking rents. Recommendation: re-check that median when #16 brings more Maribor listings before touching the model; no coverage limit.
+4. **Large flats (70+ m², 4+ rooms) are worse in Poland** and lean worse in Germany. Few students rent them; a **UI caveat** is enough, no coverage limit.
+5. **Unknown or old building age is worse in Poland** (17.1 % and 17.2 %). Recommendation: in the app, **prompt for the year built** when it is left empty; no model change.
+6. Floor does not matter much anywhere (all floor segments within 1 point in Germany and Poland).
 
 These limits go into the model card (#40).

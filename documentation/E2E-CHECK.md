@@ -17,7 +17,7 @@ It wakes the server (the free instance can take about a minute), then checks:
 - `POST /analyze` in Celje: `outside_coverage`.
 - `GET /geocode` finds Koroška cesta 46 in Maribor, with the attribution header.
 
-It prints one PASS/FAIL line per check and exits 1 if any fails. Its logic is tested offline in `backend/tests/test_smoke.py`; CI never calls the deployment.
+It prints one PASS/FAIL line per check and exits 1 if any fails. It sends 5 analyses, so wait a minute between two runs or the second hits the rate limit of 10 a minute (#39). Its logic is tested offline in `backend/tests/test_smoke.py`; CI never calls the deployment.
 
 ### Results
 

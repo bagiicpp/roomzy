@@ -163,3 +163,15 @@ def test_artifact_from_before_the_range_still_estimates(monkeypatch, fake_artifa
 
     assert body["estimatedRentCents"] is not None
     assert body["estimatedRentRange"] is None
+
+
+def test_artifact_with_other_quantiles_has_no_range(monkeypatch, tmp_path):
+    data = {"DE": frame("DE", 200, 10.0), "PL": frame("PL", 200, 50.0)}
+    interval = dict(zip((0.05, 0.95), fit_interval(data).values()))
+    metadata = {"model_version": "test", "validation": {"mae_eur": 78.753}}
+    save(train(data), metadata, tmp_path, interval)
+    with client_with_model(monkeypatch, tmp_path) as client:
+        body = analyze(client, MARIBOR_APARTMENT)
+
+    assert body["estimatedRentCents"] is not None
+    assert body["estimatedRentRange"] is None

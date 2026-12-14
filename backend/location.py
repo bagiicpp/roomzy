@@ -8,8 +8,11 @@ Nearby services: OpenStreetMap places from Overpass within WALKING_RADIUS_M
 category (straight line) gets its walking distance from OpenRouteService.
 
 Issue #39: answers are cached for a day (the places and routes barely change),
-and one lookup spends at most BUDGET_SECONDS on providers; what is left when
-the budget runs out is reported as provider_unavailable.
+and one lookup spends about BUDGET_SECONDS on providers: each call's timeouts
+shrink to what is left of the budget, and once it is spent the remaining calls
+are skipped and reported as provider_unavailable. Not a hard cap: httpx applies
+a timeout per phase (connect, each read), so a provider that trickles its answer
+in slowly can run past it.
 """
 
 import logging
@@ -27,7 +30,7 @@ ORS_KEY_ENV = "ORS_API_KEY"
 ORS_MATRIX_URL = "https://api.heigit.org/openrouteservice/v2/matrix/{profile}"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 TIMEOUT_SECONDS = 10.0  # one provider call
-BUDGET_SECONDS = 15.0  # all provider calls of one lookup
+BUDGET_SECONDS = 15.0  # all provider calls of one lookup, roughly
 CACHE_SECONDS = 24 * 3600
 OVERPASS_CACHE = TTLCache(CACHE_SECONDS)
 ORS_CACHE = TTLCache(CACHE_SECONDS)

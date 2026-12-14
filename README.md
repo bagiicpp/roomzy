@@ -74,7 +74,7 @@ uv run uvicorn backend.main:app --reload   # serve the API at http://127.0.0.1:8
 uv run pytest                              # run the tests
 ```
 
-Provider answers (Photon, Overpass, OpenRouteService) are cached in memory, `POST /analyze` spends at most 15 s on them, and each client may send 10 analyses and 60 address searches a minute (429 above that). OpenRouteService's free matrix quota, 500 requests a day, is the tightest limit: one Analysis uses up to two.
+Provider answers (Photon, Overpass, OpenRouteService) are cached in memory, `POST /analyze` spends about 15 s at most on them, and each client may send 10 analyses and 60 address searches a minute (429 above that). OpenRouteService's free matrix quota, 500 requests a day, is the tightest limit: one Analysis uses up to two.
 
 Travel times need a free [OpenRouteService](https://openrouteservice.org/dev/#/signup) key in the `ORS_API_KEY` environment variable; without it `POST /analyze` reports them as `provider_unavailable`.
 

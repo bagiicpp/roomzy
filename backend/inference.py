@@ -251,12 +251,20 @@ def load(source: str | None = None) -> RentModel | None:
         else:
             directory = Path(source)
         model, metadata = train.load(directory)
+        interval = train.load_interval(directory)
+        if interval is not None and set(interval) != set(QUANTILES):
+            logger.warning(
+                "likely range unavailable: artifact has quantiles %s, expected %s",
+                sorted(interval),
+                QUANTILES,
+            )
+            interval = None
         rent_model = RentModel(
             model,
             metadata,
             feature_importance(model),
             shap.TreeExplainer(model),
-            train.load_interval(directory),
+            interval,
         )
     except Exception:
         logger.exception("rent model unavailable: could not load %s", source)

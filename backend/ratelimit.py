@@ -10,6 +10,7 @@ one Analysis uses up to two matrix calls.
 """
 
 import math
+import threading
 import time
 from collections.abc import Callable
 
@@ -28,15 +29,18 @@ class RateLimiter:
         self.clock = clock
         self.window = None
         self.counts: dict[str, int] = {}
+        self.lock = threading.Lock()  # sync endpoints run in FastAPI's threadpool
 
     def check(self, client: str) -> None:
         """Count one request; raise 429 if the client is over the limit."""
         now = self.clock()
         window = math.floor(now / self.window_seconds)
-        if window != self.window:
-            self.window, self.counts = window, {}
-        self.counts[client] = self.counts.get(client, 0) + 1
-        if self.counts[client] > self.limit:
+        with self.lock:
+            if window != self.window:
+                self.window, self.counts = window, {}
+            self.counts[client] = self.counts.get(client, 0) + 1
+            over = self.counts[client] > self.limit
+        if over:
             retry_after = (window + 1) * self.window_seconds - now
             raise HTTPException(
                 status_code=429,

@@ -5,7 +5,8 @@ Two sources, scored the same way:
   (seed 42), as in ml/combined.py and ml/second_model.py.
 - Validation listings: the production artifact in artifacts/ (ml/README.md).
 
-Segments: city, size, rooms, building age and floor; bin edges are fixed here,
+Segments: city, size, rooms, building age and floor; in the test sets, the
+TOP_CITIES cities with the most rows each, the rest pooled as "other cities"; bin edges are fixed here,
 before looking at results. A segment is "clearly worse" when the bootstrap 95 %
 CI of its MAPE lies above the whole set's MAPE and its MAPE is at least
 MIN_RELATIVE_GAP above it (with 50k test rows even a 0.5-point gap is
@@ -29,6 +30,8 @@ SIZE_LABELS = ["<35 m2", "35-50 m2", "50-70 m2", "70+ m2"]
 AGE_EDGES = [1960, 1990, 2010]  # year built
 AGE_LABELS = ["before 1960", "1960-89", "1990-2009", "2010+"]
 UNKNOWN = "unknown"
+TOP_CITIES = 10  # Germany has 419 cities; Poland 15
+OTHER_CITIES = "other cities"
 MIN_ROWS = 8  # fewer rows than this: reported, never called clearly worse
 MIN_RELATIVE_GAP = 0.1  # clearly worse needs MAPE >= 1.1 x the overall MAPE
 BOOTSTRAP_RESAMPLES = 2_000
@@ -60,6 +63,12 @@ def segments(x: pd.DataFrame) -> pd.DataFrame:
         },
         index=x.index,
     )
+
+
+def city_labels(cities: pd.Series, top: int = TOP_CITIES) -> pd.Series:
+    """The city for the `top` cities with the most rows, OTHER_CITIES for the rest."""
+    largest = cities.value_counts().index[:top]
+    return cities.where(cities.isin(largest), OTHER_CITIES)
 
 
 def mape_ci(ape: np.ndarray, seed: int = SEED) -> tuple[float, float]:
@@ -134,7 +143,9 @@ def main() -> None:
         x = pooled_features(SINGLE[c].features(test), c)
         estimate = poland.to_rent(model.predict(x), test, medians[c])
         actual = test["price"].to_numpy()
-        table = by_segment(segments(x), estimate, actual)
+        labels = segments(x)
+        labels.insert(0, "city", city_labels(test["city"]))
+        table = by_segment(labels, estimate, actual)
         report(
             f"{c} test set",
             table,
