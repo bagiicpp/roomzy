@@ -1,12 +1,13 @@
 import type { ScoreComponentName } from './api';
+import { t } from './i18n';
 import type { Destination } from './destinations';
 
 // Placeholder list until the dataset is chosen (ER-MODEL open points).
 export const AMENITIES = [
-  { code: 'balcony', label: 'Balcony' },
-  { code: 'lift', label: 'Lift' },
-  { code: 'furnished', label: 'Furnished' },
-  { code: 'parking', label: 'Parking' },
+  { code: 'balcony' },
+  { code: 'lift' },
+  { code: 'furnished' },
+  { code: 'parking' },
 ] as const;
 export type AmenityCode = (typeof AMENITIES)[number]['code'];
 
@@ -63,7 +64,7 @@ export function validatePreferences(
   if (budget !== '') {
     const eur = Number(budget);
     if (!/^\d+$/.test(budget) || eur <= 0 || eur > MAX_BUDGET_EUR) {
-      errors.budget = `Enter whole euros from 1 to ${MAX_BUDGET_EUR}.`;
+      errors.budget = t('validation.wholeEuros', { max: MAX_BUDGET_EUR });
     } else {
       budgetCents = eur * 100;
     }
@@ -73,7 +74,7 @@ export function validatePreferences(
   if (size !== '') {
     const m2 = Number(size);
     if (!/^\d+(\.\d+)?$/.test(size) || m2 <= 0 || m2 > MAX_SIZE_M2) {
-      errors.targetSize = `Enter a size above 0 and up to ${MAX_SIZE_M2} m².`;
+      errors.targetSize = t('validation.size', { max: MAX_SIZE_M2 });
     } else {
       targetSizeM2 = m2;
     }

@@ -2,19 +2,20 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
+import { t } from '@/lib/i18n';
 import { getModel, type ModelInfo } from '@/lib/api';
 
 // Same group names as the Analysis explanation (backend EXPLANATION_GROUPS).
 const GROUPS: Record<string, string> = {
-  squareMeters: 'Size',
-  rooms: 'Rooms',
-  floor: 'Floor',
-  floorCount: 'Floor',
-  buildYear: 'Building age',
-  hasBalcony: 'Balcony and lift',
-  hasElevator: 'Balcony and lift',
-  centreDistance: 'Location',
-  collegeDistance: 'Location',
+  squareMeters: t('group.size'),
+  rooms: t('group.rooms'),
+  floor: t('group.floor'),
+  floorCount: t('group.floor'),
+  buildYear: t('group.buildingAge'),
+  hasBalcony: t('group.balconyAndLift'),
+  hasElevator: t('group.balconyAndLift'),
+  centreDistance: t('group.location'),
+  collegeDistance: t('group.location'),
 };
 
 /** Model-wide importance from GET /model; renders nothing while loading, offline or on failure. */
@@ -34,13 +35,14 @@ export function ModelImportance() {
 
   return (
     <View className="gap-2 rounded-xl border border-border bg-card p-4">
-      <Text variant="h4">Across all apartments</Text>
+      <Text variant="h4">{t('importance.title')}</Text>
       <Text variant="muted">
-        Model-wide, not about this apartment: the estimate relies most on{' '}
-        {top.map(([name, share]) => `${name} (${Math.round(share * 100)}%)`).join(', ')}.
+        {t('importance.body', {
+          list: top.map(([name, share]) => `${name} (${Math.round(share * 100)}%)`).join(', '),
+        })}
       </Text>
       <Text variant="muted">
-        Typical error: ±€{Math.round(model.validationMaeCents / 100)} / month
+        {t('importance.error', { n: Math.round(model.validationMaeCents / 100) })}
       </Text>
     </View>
   );

@@ -22,15 +22,16 @@ import {
 import { analyze, type AnalyzeResponse, type Apartment } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
 import { AMENITIES, type AmenityCode } from '@/lib/preferences';
+import { t } from '@/lib/i18n';
 import { saveApartment } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 
 // balcony and lift are model inputs: asked with "not sure", under "more details".
 const DETAIL_CODES: AmenityCode[] = ['balcony', 'lift'];
 const CHOICES = [
-  { label: 'Yes', value: true },
-  { label: 'No', value: false },
-  { label: 'Not sure', value: undefined },
+  { label: t('common.yes'), value: true },
+  { label: t('common.no'), value: false },
+  { label: t('common.notSure'), value: undefined },
 ] as const;
 
 export default function Analyze() {
@@ -103,7 +104,7 @@ export default function Analyze() {
       await saveApartment(db, shown.apartment, shown.locationLabel, shown.analysis, shown.preferencesRevision);
       setShown({ ...shown, saved: true });
     } catch {
-      Alert.alert('Could not save', 'The apartment was not saved. Try again.');
+      Alert.alert(t('analyze.saveFailedTitle'), t('analyze.saveFailedBody'));
     } finally {
       setSaving(false);
     }
@@ -113,16 +114,16 @@ export default function Analyze() {
     return (
       <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
         <Text variant="h1" className="font-display text-3xl">
-          Analysis
+          {t('common.analysis')}
         </Text>
         <AnalysisView apartment={shown.apartment} analysis={shown.analysis} />
         {shown.analysis.explanation && <ModelImportance />}
         <Button onPress={save} disabled={saving || shown.saved}>
-          <Text>{shown.saved ? 'Saved' : 'Save apartment'}</Text>
+          <Text>{shown.saved ? t('analyze.saved') : t('analyze.save')}</Text>
         </Button>
         <View className="flex-row gap-3">
           <Button variant="outline" className="flex-1" onPress={() => setShown(null)}>
-            <Text>Edit</Text>
+            <Text>{t('analyze.edit')}</Text>
           </Button>
           <Button
             className="flex-1"
@@ -131,7 +132,7 @@ export default function Analyze() {
               setForm(EMPTY_FORM);
               setFormKey(formKey + 1);
             }}>
-            <Text>Analyze another</Text>
+            <Text>{t('analyze.another')}</Text>
           </Button>
         </View>
       </ScrollView>
@@ -144,7 +145,7 @@ export default function Analyze() {
       contentContainerClassName="gap-6 p-6"
       keyboardShouldPersistTaps="handled">
       <Text variant="h1" className="font-display text-3xl">
-        Analyze an apartment
+        {t('common.analyzeApartment')}
       </Text>
 
       <LocationPicker
@@ -155,24 +156,24 @@ export default function Analyze() {
       />
 
       <View className="gap-2">
-        <Label nativeID="rent">Asking rent, € per month</Label>
+        <Label nativeID="rent">{t('analyze.askingRentLabel')}</Label>
         <Input
           aria-labelledby="rent"
           keyboardType="number-pad"
-          placeholder="Required"
+          placeholder={t('common.required')}
           value={form.askingRent}
           onChangeText={(askingRent) => update({ askingRent })}
         />
-        <Text variant="muted">Excluding utilities and deposit.</Text>
+        <Text variant="muted">{t('common.excludingUtilities')}</Text>
         {errors.askingRent && <Text className="text-sm text-destructive">{errors.askingRent}</Text>}
       </View>
 
       <View className="gap-2">
-        <Label nativeID="size">Size, m²</Label>
+        <Label nativeID="size">{t('analyze.sizeLabel')}</Label>
         <Input
           aria-labelledby="size"
           keyboardType="decimal-pad"
-          placeholder="Required"
+          placeholder={t('common.required')}
           value={form.sizeM2}
           onChangeText={(sizeM2) => update({ sizeM2 })}
         />
@@ -180,7 +181,7 @@ export default function Analyze() {
       </View>
 
       <Stepper
-        label="Rooms"
+        label={t('common.rooms')}
         value={form.rooms}
         min={1}
         max={10}
@@ -190,11 +191,11 @@ export default function Analyze() {
 
       <View className="gap-4">
         <View className="gap-1">
-          <Text variant="h3">More details</Text>
-          <Text variant="muted">Optional. More details, more accurate estimate.</Text>
+          <Text variant="h3">{t('analyze.moreDetails')}</Text>
+          <Text variant="muted">{t('analyze.moreDetailsHint')}</Text>
         </View>
         <Stepper
-          label="Floor"
+          label={t('common.floor')}
           value={form.floor}
           min={0}
           max={50}
@@ -203,7 +204,7 @@ export default function Analyze() {
         />
         {errors.floor && <Text className="text-sm text-destructive">{errors.floor}</Text>}
         <Stepper
-          label="Building floors"
+          label={t('common.buildingFloors')}
           value={form.buildingFloors}
           min={1}
           max={50}
@@ -211,20 +212,20 @@ export default function Analyze() {
           onChange={(buildingFloors) => update({ buildingFloors })}
         />
         <View className="gap-2">
-          <Label nativeID="year">Year built</Label>
+          <Label nativeID="year">{t('common.yearBuilt')}</Label>
           <Input
             aria-labelledby="year"
             keyboardType="number-pad"
             maxLength={4}
-            placeholder="Not set"
+            placeholder={t('common.notSet')}
             value={form.yearBuilt}
             onChangeText={(yearBuilt) => update({ yearBuilt })}
           />
           {errors.yearBuilt && <Text className="text-sm text-destructive">{errors.yearBuilt}</Text>}
         </View>
-        {AMENITIES.filter((a) => DETAIL_CODES.includes(a.code)).map(({ code, label }) => (
+        {AMENITIES.filter((a) => DETAIL_CODES.includes(a.code)).map(({ code }) => (
           <View key={code} role="radiogroup" aria-labelledby={`${code}-label`} className="gap-2">
-            <Label nativeID={`${code}-label`}>{label}</Label>
+            <Label nativeID={`${code}-label`}>{t(`amenity.${code}`)}</Label>
             <View className="flex-row gap-2">
               {CHOICES.map((choice) => {
                 const selected = form.amenities[code] === choice.value;
@@ -233,10 +234,10 @@ export default function Analyze() {
                     key={choice.label}
                     role="radio"
                     aria-checked={selected}
-                    aria-label={`${label}: ${choice.label}`}
+                    aria-label={t('analyze.choice', { label: t(`amenity.${code}`), choice: choice.label })}
                     onPress={() => setAmenity(code, choice.value)}
                     className={cn(
-                      'rounded-md border border-border bg-card px-3 py-2',
+                      'min-h-11 justify-center rounded-md border border-border bg-card px-3 py-2',
                       selected && 'border-primary bg-accent',
                     )}>
                     <Text className="text-sm">{choice.label}</Text>
@@ -249,16 +250,16 @@ export default function Analyze() {
       </View>
 
       <View className="gap-3">
-        <Label>Amenities</Label>
-        {AMENITIES.filter((a) => !DETAIL_CODES.includes(a.code)).map(({ code, label }) => (
-          <View key={code} className="flex-row items-center gap-3">
+        <Label>{t('common.amenities')}</Label>
+        {AMENITIES.filter((a) => !DETAIL_CODES.includes(a.code)).map(({ code }) => (
+          <View key={code} className="min-h-11 flex-row items-center gap-3">
             <Checkbox
               aria-labelledby={code}
               checked={form.amenities[code] === true}
               onCheckedChange={(checked) => setAmenity(code, checked ? true : undefined)}
             />
             <Label nativeID={code} onPress={() => setAmenity(code, form.amenities[code] ? undefined : true)}>
-              {label}
+              {t(`amenity.${code}`)}
             </Label>
           </View>
         ))}
@@ -267,15 +268,15 @@ export default function Analyze() {
       {failed && (
         <View className="gap-2" role="alert">
           <Text className="text-sm text-destructive">
-            Could not analyze this apartment. Your input is kept; check your connection and try again.
+            {t('analyze.failed')}
           </Text>
           <Button variant="outline" onPress={submit} disabled={loading}>
-            <Text>Retry</Text>
+            <Text>{t('common.retry')}</Text>
           </Button>
         </View>
       )}
       <Button onPress={submit} disabled={loading}>
-        {loading ? <ActivityIndicator accessibilityLabel="Analyzing" /> : <Text>Analyze</Text>}
+        {loading ? <ActivityIndicator accessibilityLabel={t('common.analyzing')} /> : <Text>{t('analyze.submit')}</Text>}
       </Button>
       <Button
         variant="ghost"
@@ -284,7 +285,7 @@ export default function Analyze() {
           setErrors({});
           setFormKey(formKey + 1);
         }}>
-        <Text>Clear form</Text>
+        <Text>{t('analyze.clear')}</Text>
       </Button>
     </ScrollView>
   );
