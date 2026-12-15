@@ -18,7 +18,7 @@ The application uses a custom-trained machine learning model to estimate rental 
 
 - **Mobile:** React Native, Expo, TypeScript
 - **Backend:** Python, FastAPI
-- **Machine Learning:** scikit-learn, XGBoost
+- **Machine Learning:** scikit-learn, SHAP
 - **Database:** SQLite
 - **Maps & Geolocation:** OpenStreetMap APIs
 
@@ -31,16 +31,18 @@ Under development as part of the **RVIR 2026/2027** university course.
 - [CONTEXT.md](CONTEXT.md): conventions, ownership and decision log. Source of truth; wins over `documentation/`.
 - [GLOSSARY.md](GLOSSARY.md): domain terms.
 
-## Draft Documentation
+## Documentation
 
-The following documents describe the proposed first version and are awaiting team review. They describe planned behavior, not completed implementation.
+These documents describe the first version as built; the wireframes are the initial prototype.
 
 - [Project design and scope](documentation/PROJECT-DESIGN.md)
 - [User scenarios](documentation/USER-SCENARIOS.md)
 - [Screen wireframes and navigation](documentation/PROTOTYPE.md)
-- [Architecture, data model, and ML plan](documentation/TECHNICAL-DESIGN.md)
+- [Architecture, API and ML overview](documentation/TECHNICAL-DESIGN.md)
 - [Entity-relationship model](documentation/ER-MODEL.md)
-- [Development plan, responsibilities, and milestone checklist](documentation/DEVELOPMENT-PLAN.md)
+- [Model card](documentation/MODEL-CARD.md)
+- [Development plan and status](documentation/DEVELOPMENT-PLAN.md)
+- [End-to-end check](documentation/E2E-CHECK.md)
 
 ## Design
 

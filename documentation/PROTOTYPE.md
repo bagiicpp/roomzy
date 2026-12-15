@@ -1,6 +1,20 @@
 # Roomzy: Screen Wireframes and Navigation
 
-Status: Draft for review. These text wireframes are the initial prototype, not screenshots of a working application. All apartment values and results below are illustrative and are not model outputs or verified market data.
+Status: the initial prototype from November 2026, kept as the record of the first design. All values below are illustrative, not model outputs. The finished screens follow the [user scenarios](USER-SCENARIOS.md); the visual design is in [design/](design/).
+
+## What changed in the built app
+
+| Wireframe | Built app |
+| --- | --- |
+| Title and source URL fields on entry | Left out; an apartment is shown by its address |
+| Four fields required, two amenities | Same required fields, plus optional floor, building floors, year built, balcony and lift |
+| Furnished and parking as yes / no / unknown | Ticked or left unknown; balcony and lift have yes / no / not sure |
+| Estimated rent as one number | With its likely range and an explanation |
+| Separate location screen with a map and straight-line distances | A section of the result, as text: walking and cycling time to the destination, and services within 1 km. The map is used only to pick a location |
+| Overall score withheld when a component is missing | Computed from the available components, with the missing ones labelled |
+| Save without analysis; edit a saved apartment | Left out; a saved apartment can be re-analyzed or deleted |
+| Two apartments selected in Saved | Selected on the Compare screen |
+| Budget, size, destination and amenities in preferences | Also the weight of each score component, and a first-launch prompt |
 
 ## Navigation
 
@@ -160,9 +174,3 @@ Tapping an apartment opens its details. Selection controls are separate from the
 ```
 
 Use the same units and criteria for both columns. Show unknown or stale values explicitly. If preferences or model versions differ, explain that recalculation is needed for a consistent comparison. Avoid color as the only indicator of a difference.
-
-## Prototype review
-
-These wireframes allow review of the information and navigation before visual design. Before final submission, the team should confirm whether this level of fidelity is sufficient or replace the wireframes with visual mockups. If a separate design tool is used, add exported images to this folder and link the editable prototype here.
-
-Review the screens against [UC-01 through UC-05](USER-SCENARIOS.md), including empty, loading, error, incomplete, and outdated states.

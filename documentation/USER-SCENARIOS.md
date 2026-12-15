@@ -1,91 +1,83 @@
 # Roomzy: User Scenarios
 
-Status: Draft for team review. These scenarios specify planned behavior.
+Describes the first version as built (2026-12-15).
 
 ## Actors and scope
 
-The primary actor is a student evaluating rental apartments. Supporting systems are the prediction backend and the selected location-data services. A team member prepares training data and trains the model outside the mobile application.
+The primary actor is a student evaluating rental apartments. Supporting systems are the Roomzy backend with the rent model, and the location providers it calls (Photon, Overpass, OpenRouteService). A team member prepares training data and trains the model outside the application.
 
-These key scenarios fulfill the assignment's scenario alternative to a use-case diagram. They assume manual entry and local storage, as proposed in the [project design](PROJECT-DESIGN.md).
+These key scenarios fulfil the assignment's scenario alternative to a use-case diagram. Scope is set in the [project design](PROJECT-DESIGN.md).
 
 ## UC-01: Set preferences
 
-**Goal:** Make apartment analysis reflect the student's needs.
+**Goal:** Make the suitability score reflect the student's needs.
 
 **Precondition:** The application is open. No account is required.
 
-1. The student opens Preferences from the home screen.
-2. They enter a monthly rent budget, target apartment size, university or other destination, and desired amenities.
-3. They save the preferences and return to the home screen.
+1. On first launch the preferences screen opens by itself; later the student opens it from Home.
+2. They enter any of: monthly budget, target size, destination, desired amenities. They may change how much each score component counts.
+3. They save and return to Home.
 
-**Result:** Preferences persist on the device and are used for subsequent analyses.
+**Result:** Preferences stay on the device and are used for later analyses.
 
-**Alternatives:** Invalid values receive field-level messages. If required preferences are absent, rent prediction remains available, but the application explains that a complete personalized score requires preferences. Editing preferences marks previously saved scores as needing recalculation.
+**Alternatives:** The first-launch screen can be skipped. Invalid values get a message at the field. A preference left empty makes its score component unavailable; the other components still count. Changing preferences marks saved Analyses as outdated.
 
 ## UC-02: Analyze an apartment
 
-**Goal:** Compare an apartment's asking rent with a model estimate.
+**Goal:** Compare an apartment's asking rent with the estimated rent and see how well the apartment fits.
 
-**Precondition:** The student knows the apartment's asking rent, size, room count, and location.
+**Precondition:** The student knows the apartment's asking rent, size, rooms and location.
 
-1. The student selects Analyze an apartment.
-2. They enter the required details and any known amenities.
-3. They confirm the location selected through search or a map pin.
+1. The student opens Analyze.
+2. They search for the address, pick a result and adjust the pin on the map if needed.
+3. They enter asking rent, size and rooms, and any details they know: floor, building floors, year built, balcony, lift, furnished, parking.
 4. They submit the form.
-5. Roomzy validates the input and requests an analysis.
-6. The result displays asking rent, predicted rent, the difference, available score components, and analysis status.
+5. The result shows the asking rent, the estimated rent with its likely range, the difference, the explanation, the suitability score and the location results.
 
-**Result:** The student can inspect, save, or edit the analyzed apartment.
+**Result:** The student can save the apartment, edit the input or analyze another one.
 
-**Alternatives:** Invalid fields are highlighted. An ambiguous address requires confirmation. Unsupported coverage, an unavailable model, or a network error produces an explanation and a retry or edit action. The form remains populated. Missing location services may produce a rent estimate with incomplete location analysis.
+**Alternatives:** Invalid fields are marked. Outside Maribor and Ljubljana, or when the model is unavailable, the result says why there is no estimated rent and still shows the rest. If the request fails, the form keeps its content and offers a retry. A location provider that fails makes only its own part unavailable.
 
-## UC-03: Inspect location and explanation
+## UC-03: Understand the result
 
-**Goal:** Understand the reasons behind the analysis.
+**Goal:** See the reasons behind the Analysis.
 
-**Precondition:** An analysis result or saved analysis is open.
+**Precondition:** A new or saved Analysis is open.
 
-1. The student opens the location section.
-2. Roomzy shows the apartment, chosen destination, and available nearby services, with a corresponding text list.
-3. The student returns to the result and opens the explanation section.
-4. Roomzy describes the available model explanation and suitability components.
+1. The student reads how much each group of characteristics moved the estimated rent up or down from a typical rent for that size and city.
+2. They can also see which characteristics matter most to the model overall, labelled as model-wide.
+3. They read each score component with its value and weight.
+4. They read the travel times to their destination and the services within 1 km.
 
-**Result:** The student can distinguish a rent estimate, personal suitability, and location information.
+**Result:** The student can tell the estimated rent, the suitability score and the location results apart.
 
-**Alternatives:** Missing data is labeled unavailable. Straight-line distance is not described as walking time. If the model only supports global feature importance, the interface labels it as model-wide information rather than a specific explanation of this apartment.
+**Alternatives:** Anything missing is shown as unavailable with the reason, for example no destination set.
 
 ## UC-04: Save and manage apartments
 
-**Goal:** Keep an apartment for later review.
+**Goal:** Keep an apartment for later.
 
-**Precondition:** The student has entered an apartment; analysis may be complete or unavailable.
+**Precondition:** An Analysis is shown.
 
-1. The student selects Save on the result screen, or Save without analysis after an analysis failure.
-2. Roomzy stores the apartment details and any available analysis on the device.
-3. The apartment appears in Saved apartments.
-4. The student can reopen it, edit its details, request a new analysis, or delete it.
+1. The student saves the apartment from the result.
+2. It appears in Saved with its asking rent, estimated rent and suitability score.
+3. The student can reopen it, also offline, or delete it.
+4. If preferences have changed since, the apartment is marked outdated and can be re-analyzed.
 
-**Result:** The saved record survives an application restart. Editing analyzed property details marks the previous analysis as outdated.
+**Result:** Saved apartments survive a restart.
 
-**Alternatives:** A storage failure is shown explicitly; the application does not claim a successful save. Deletion requires confirmation and removes the locally stored apartment and its analysis.
+**Alternatives:** A failed save is reported. A failed re-analysis keeps the stored Analysis. Deleting asks for confirmation and removes the apartment with its Analysis. An apartment can't be saved without an Analysis, and a saved apartment's details can't be edited.
 
 ## UC-05: Compare two apartments
 
-**Goal:** Choose which apartment better matches the student's needs.
+**Goal:** Choose which apartment fits better.
 
-**Precondition:** At least two apartments have been saved.
+**Precondition:** At least two apartments are saved.
 
-1. The student opens Saved apartments and selects two entries.
-2. They select Compare.
-3. Roomzy presents asking and predicted rent, size, rooms, location measures, amenities, and suitability components side by side.
-4. The student opens either apartment for more detail or returns to the saved list.
+1. The student opens Compare from Saved.
+2. They pick two apartments.
+3. Roomzy shows rents, characteristics, score components, travel times and nearby services side by side.
 
-**Result:** Both apartments are compared using clearly labeled criteria.
+**Result:** Both apartments are compared on the same criteria.
 
-**Alternatives:** With fewer than two saved apartments, the screen explains how to add another. Missing results remain unavailable. Scores based on old preferences or different model versions are labeled, with an option to recalculate before comparison.
-
-## Supporting workflow: Prepare a model
-
-A team member acquires an approved dataset, records its source and rent definition, cleans it, trains and evaluates candidate models, and exports the selected preprocessing pipeline and model. The backend loads the resulting artifact for inference. Dataset suitability and evaluation must be reviewed before presenting the output as a trained estimate.
-
-The [technical design](TECHNICAL-DESIGN.md) describes this workflow. The [prototype](PROTOTYPE.md) maps the user scenarios to screens.
+**Alternatives:** With fewer than two saved apartments the screen says so and offers to analyze one. Missing values are shown as unavailable. Outdated Analyses are marked.
