@@ -6,6 +6,7 @@ here keeps the provider swappable in one place.
 
 import httpx
 
+from backend.cache import TTLCache
 from backend.inference import covered_city
 from backend.schemas import GeocodeResult
 
@@ -17,6 +18,8 @@ SLOVENIA_CENTRE = (46.15, 14.99)
 # Photon serves OpenStreetMap data (ODbL), so the app has to show this.
 # ASCII, since it travels as a header and clients reject other bytes there.
 ATTRIBUTION = "(c) OpenStreetMap contributors"
+# Issue #39: Photon is a free, fair-use service; addresses rarely change.
+CACHE = TTLCache(ttl_seconds=7 * 24 * 3600)
 
 
 class GeocoderUnavailable(Exception):
@@ -28,6 +31,12 @@ def client() -> httpx.Client:
 
 
 def search(http: httpx.Client, query: str) -> list[GeocodeResult]:
+    """Photon's results for the query; the same query (any case) is cached."""
+    key = " ".join(query.lower().split())
+    return CACHE.get_or_fetch(key, lambda: fetch(http, query))
+
+
+def fetch(http: httpx.Client, query: str) -> list[GeocodeResult]:
     latitude, longitude = SLOVENIA_CENTRE
     params = {"q": query, "limit": LIMIT, "lat": latitude, "lon": longitude}
     try:

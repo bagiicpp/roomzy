@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from backend import location
+from backend import geocode, location
 
 
 def offline(request):
@@ -14,3 +14,10 @@ def no_location_network(monkeypatch):
     monkeypatch.setattr(
         location, "client", lambda: httpx.Client(transport=httpx.MockTransport(offline))
     )
+
+
+@pytest.fixture(autouse=True)
+def empty_caches():
+    """Provider answers are cached across requests (#39); tests start empty."""
+    for cache in (location.OVERPASS_CACHE, location.ORS_CACHE, geocode.CACHE):
+        cache.clear()

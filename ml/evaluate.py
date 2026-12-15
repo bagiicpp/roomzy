@@ -78,3 +78,9 @@ def score(
             / n,
         }
     return results
+
+
+def interval_coverage(actual, low, high) -> float:
+    """Share of actual values inside [low, high] (issue #32)."""
+    inside = [lo <= a <= hi for a, lo, hi in zip(actual, low, high, strict=True)]
+    return sum(inside) / len(inside)

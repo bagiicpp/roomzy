@@ -45,8 +45,8 @@ async function insertAnalysis(
     `INSERT INTO analysis (apartment_id, preferences_revision, estimated_rent_cents,
        estimate_unavailable_reason, model_version, rent_difference_cents, suitability_score,
        travel_times_unavailable_reason, nearby_services_unavailable_reason, attribution, analyzed_at,
-       base_rent_cents)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       base_rent_cents, estimated_rent_low_cents, estimated_rent_high_cents)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     apartmentId,
     preferencesRevision,
     a.estimatedRentCents,
@@ -59,6 +59,8 @@ async function insertAnalysis(
     JSON.stringify(location.attribution),
     a.analyzedAt,
     a.explanation?.baseRentCents ?? null,
+    a.estimatedRentRange?.lowCents ?? null,
+    a.estimatedRentRange?.highCents ?? null,
   );
   for (const c of a.explanation?.contributions ?? []) {
     await db.runAsync(
@@ -204,6 +206,8 @@ export async function loadSaved(db: SQLiteDatabase, apartmentId: number): Promis
     attribution: string;
     analyzed_at: string;
     base_rent_cents: number | null;
+    estimated_rent_low_cents: number | null;
+    estimated_rent_high_cents: number | null;
   }>('SELECT * FROM analysis WHERE apartment_id = ?', apartmentId);
   if (!a || !n) return null;
 
@@ -247,6 +251,10 @@ export async function loadSaved(db: SQLiteDatabase, apartmentId: number): Promis
   const analysis: AnalyzeResponse = {
     estimatedRentCents: n.estimated_rent_cents,
     estimateUnavailableReason: n.estimate_unavailable_reason,
+    estimatedRentRange:
+      n.estimated_rent_low_cents == null || n.estimated_rent_high_cents == null
+        ? null
+        : { lowCents: n.estimated_rent_low_cents, highCents: n.estimated_rent_high_cents },
     modelVersion: n.model_version,
     rentDifferenceCents: n.rent_difference_cents,
     explanation:

@@ -12,6 +12,7 @@ export async function migrate(db: SQLiteDatabase) {
   if (version < 3) await migrateToV3(db);
   if (version < 4) await migrateToV4(db);
   if (version < 5) await migrateToV5(db);
+  if (version < 6) await migrateToV6(db);
 }
 
 async function migrateToV1(db: SQLiteDatabase) {
@@ -141,6 +142,17 @@ async function migrateToV5(db: SQLiteDatabase) {
     await txn.execAsync(`
       CREATE TABLE onboarding (id INTEGER PRIMARY KEY CHECK (id = 1), seen_at TEXT NOT NULL);
       PRAGMA user_version = 5;
+    `);
+  });
+}
+
+/** Likely range of the estimated rent (#32); null for Analyses saved before it, or without an estimate. */
+async function migrateToV6(db: SQLiteDatabase) {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.execAsync(`
+      ALTER TABLE analysis ADD COLUMN estimated_rent_low_cents INTEGER;
+      ALTER TABLE analysis ADD COLUMN estimated_rent_high_cents INTEGER;
+      PRAGMA user_version = 6;
     `);
   });
 }

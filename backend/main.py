@@ -1,9 +1,9 @@
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 
-from backend import geocode, inference, location, scoring
+from backend import geocode, inference, location, ratelimit, scoring
 from backend.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -11,9 +11,18 @@ from backend.schemas import (
     ModelInfo,
 )
 
+# Issue #39: per-client requests per minute. /analyze is the costly one (up to
+# two OpenRouteService matrix calls); /geocode runs as the student types.
+ANALYZE_PER_MINUTE = 10
+GEOCODE_PER_MINUTE = 60
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.limits = {
+        "analyze": ratelimit.RateLimiter(ANALYZE_PER_MINUTE, 60),
+        "geocode": ratelimit.RateLimiter(GEOCODE_PER_MINUTE, 60),
+    }
     app.state.rent_model = inference.load()
     with geocode.client() as http, location.client() as location_http:
         app.state.geocode_client = http
@@ -24,12 +33,19 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Roomzy API", lifespan=lifespan)
 
 
+def limited(endpoint: str):
+    def check(request: Request) -> None:
+        request.app.state.limits[endpoint].check(ratelimit.client_id(request))
+
+    return Depends(check)
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/analyze")
+@app.post("/analyze", dependencies=[limited("analyze")])
 def analyze(body: AnalyzeRequest, request: Request) -> AnalyzeResponse:
     model = request.app.state.rent_model
     apartment = body.apartment
@@ -44,6 +60,9 @@ def analyze(body: AnalyzeRequest, request: Request) -> AnalyzeResponse:
     return AnalyzeResponse(
         estimated_rent_cents=estimate,
         estimate_unavailable_reason=reason,
+        estimated_rent_range=None
+        if estimate is None
+        else inference.estimate_range(model, apartment, estimate),
         model_version=model.version if model else None,
         rent_difference_cents=None
         if estimate is None or asking is None
@@ -69,7 +88,7 @@ def model_info(request: Request) -> ModelInfo:
     )
 
 
-@app.get("/geocode")
+@app.get("/geocode", dependencies=[limited("geocode")])
 def geocode_address(
     request: Request, response: Response, q: str = Query(min_length=1)
 ) -> list[GeocodeResult]:

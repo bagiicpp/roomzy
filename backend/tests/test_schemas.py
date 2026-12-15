@@ -37,6 +37,7 @@ EXAMPLE_REQUEST = {
 EXAMPLE_RESPONSE = {
     "estimatedRentCents": 52000,
     "estimateUnavailableReason": None,
+    "estimatedRentRange": {"lowCents": 46000, "highCents": 61000},
     "modelVersion": "pooled-2026-12-08",
     "rentDifferenceCents": 3000,
     "explanation": {

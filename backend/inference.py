@@ -10,6 +10,7 @@ Unset means the repository's artifacts/ directory.
 import logging
 import os
 import tempfile
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,11 +24,13 @@ from backend.schemas import (
     Explanation,
     FeatureContribution,
     FeatureImportance,
+    RentRange,
 )
 from ml import evaluate, train
 from ml.combined import (
     COUNTRY,
     POOLED_FEATURES,
+    QUANTILES,
     SINGLE,
     pooled_features,
     slovenian_rent,
@@ -62,6 +65,7 @@ class RentModel:
     metadata: dict
     feature_importance: list[FeatureImportance]
     explainer: shap.TreeExplainer
+    interval: dict | None = None  # quantile models (#32); None for older artifacts
 
     @property
     def version(self) -> str:
@@ -115,6 +119,26 @@ def estimate_rent(
         return None, "model_unavailable"
     rent_eur = train.estimate_rent_eur(model.model, [listing(apartment, city)])[0]
     return round(float(rent_eur) * 100), None
+
+
+def estimate_range(
+    model: RentModel, apartment: Apartment, estimate_cents: int
+) -> RentRange | None:
+    """Likely range around the estimate (issue #32); None if the model has none.
+
+    Call only when `estimate_rent` gave an estimate.
+    """
+    if model.interval is None:
+        return None
+    city = covered_city(apartment.latitude, apartment.longitude)
+    listings = [listing(apartment, city)]
+    low, high = (
+        round(float(train.estimate_rent_eur(model.interval[q], listings)[0]) * 100)
+        for q in QUANTILES
+    )
+    return RentRange(
+        low_cents=min(low, estimate_cents), high_cents=max(high, estimate_cents)
+    )
 
 
 def explain(model: RentModel, apartment: Apartment, estimate_cents: int) -> Explanation:
@@ -199,10 +223,22 @@ def feature_importance(model, repeats: int = 5) -> list[FeatureImportance]:
 
 
 def download(url: str) -> Path:
-    """Download both artifact files from a release URL into a temporary directory."""
+    """Download the artifact files from a release URL into a temporary directory.
+
+    The interval file is optional: releases from before #32 do not have it.
+    """
     directory = Path(tempfile.mkdtemp(prefix="roomzy-model-"))
     for name in (train.MODEL_FILE, train.METADATA_FILE):
         urllib.request.urlretrieve(f"{url.rstrip('/')}/{name}", directory / name)
+    try:
+        urllib.request.urlretrieve(
+            f"{url.rstrip('/')}/{train.INTERVAL_FILE}",
+            directory / train.INTERVAL_FILE,
+        )
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        logger.warning("release %s has no likely-range models", url)
     return directory
 
 
@@ -215,8 +251,20 @@ def load(source: str | None = None) -> RentModel | None:
         else:
             directory = Path(source)
         model, metadata = train.load(directory)
+        interval = train.load_interval(directory)
+        if interval is not None and set(interval) != set(QUANTILES):
+            logger.warning(
+                "likely range unavailable: artifact has quantiles %s, expected %s",
+                sorted(interval),
+                QUANTILES,
+            )
+            interval = None
         rent_model = RentModel(
-            model, metadata, feature_importance(model), shap.TreeExplainer(model)
+            model,
+            metadata,
+            feature_importance(model),
+            shap.TreeExplainer(model),
+            interval,
         )
     except Exception:
         logger.exception("rent model unavailable: could not load %s", source)

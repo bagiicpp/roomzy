@@ -74,6 +74,8 @@ uv run uvicorn backend.main:app --reload   # serve the API at http://127.0.0.1:8
 uv run pytest                              # run the tests
 ```
 
+Provider answers (Photon, Overpass, OpenRouteService) are cached in memory, `POST /analyze` spends about 15 s at most on them, and each client may send 10 analyses and 60 address searches a minute (429 above that). OpenRouteService's free matrix quota, 500 requests a day, is the tightest limit: one Analysis uses up to two.
+
 Travel times need a free [OpenRouteService](https://openrouteservice.org/dev/#/signup) key in the `ORS_API_KEY` environment variable; without it `POST /analyze` reports them as `provider_unavailable`.
 
 ### Deployment
@@ -81,6 +83,8 @@ Travel times need a free [OpenRouteService](https://openrouteservice.org/dev/#/s
 The API runs on [Render](https://render.com) from `main`, built from the `Dockerfile` and configured by the `render.yaml` blueprint. At startup it downloads the model artifact from the GitHub Release in `ROOMZY_MODEL` (see `ml/README.md`); to deploy a new model, change that URL in `render.yaml`. `ORS_API_KEY` is a secret set in the Render dashboard. Render checks `/health`.
 
 Deployed at: https://roomzy-epr9.onrender.com (free instance: the first request after it has been idle can take about a minute)
+
+Check a deployment with `uv run python -m backend.smoke` (see [documentation/E2E-CHECK.md](documentation/E2E-CHECK.md)).
 
 The mobile app reads the API address from `EXPO_PUBLIC_API_URL` (for example in `mobile/.env.local`, which Git ignores): set it to the deployed URL.
 
