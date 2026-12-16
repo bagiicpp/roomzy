@@ -1,6 +1,7 @@
+import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Alert, BackHandler, Pressable, ScrollView, View } from 'react-native';
 
 import { AnalysisView } from '@/components/analysis-view';
 import { LocationPicker } from '@/components/location-picker';
@@ -11,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
+import { Waiting } from '@/components/waiting';
 import {
   EMPTY_FORM,
   loadDraft,
@@ -19,7 +21,7 @@ import {
   type ApartmentErrors,
   type ApartmentForm,
 } from '@/lib/apartment';
-import { analyze, type AnalyzeResponse, type Apartment } from '@/lib/api';
+import { analyze, failureOf, type AnalyzeResponse, type Apartment, type Failure } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
 import { AMENITIES, type AmenityCode } from '@/lib/preferences';
 import { t } from '@/lib/i18n';
@@ -34,13 +36,16 @@ const CHOICES = [
   { label: t('common.notSure'), value: undefined },
 ] as const;
 
+// Top to bottom, as on the form.
+const ERROR_ORDER = ['location', 'askingRent', 'sizeM2', 'floor', 'yearBuilt'] as const;
+
 export default function Analyze() {
   const db = useSQLiteContext();
   const [form, setForm] = useState<ApartmentForm | null>(null);
   const [errors, setErrors] = useState<ApartmentErrors>({});
   const [formKey, setFormKey] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Failure | null>(null);
   const [saving, setSaving] = useState(false);
   const [shown, setShown] = useState<{
     apartment: Apartment;
@@ -49,6 +54,21 @@ export default function Analyze() {
     preferencesRevision: number | null;
     saved: boolean;
   } | null>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const tops = useRef<Partial<Record<keyof ApartmentErrors | 'details', number>>>({});
+
+  // Android Back on a result returns to the form instead of leaving the tab.
+  const showingResult = shown !== null;
+  useFocusEffect(
+    useCallback(() => {
+      if (!showingResult) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        setShown(null);
+        return true;
+      });
+      return () => subscription.remove();
+    }, [showingResult]),
+  );
 
   useEffect(() => {
     loadDraft().then(setForm);
@@ -72,10 +92,14 @@ export default function Analyze() {
     const result = validateApartment(form!);
     if (!result.ok) {
       setErrors(result.errors);
+      const first = ERROR_ORDER.find((name) => result.errors[name])!;
+      // floor and yearBuilt are measured inside the details section.
+      const offset = first === 'floor' || first === 'yearBuilt' ? (tops.current.details ?? 0) : 0;
+      scroll.current?.scrollTo({ y: Math.max(0, offset + (tops.current[first] ?? 0) - 16) });
       return;
     }
     setErrors({});
-    setFailed(false);
+    setFailed(null);
     setLoading(true);
     try {
       const preferences = await getPreferences(db);
@@ -90,8 +114,8 @@ export default function Analyze() {
       });
       // Clear the stored draft but keep the form in state, so Edit still has the input.
       saveDraft(EMPTY_FORM);
-    } catch {
-      setFailed(true); // the draft stays, so the student can retry
+    } catch (error) {
+      setFailed(failureOf(error)); // the draft stays, so the student can retry
     } finally {
       setLoading(false);
     }
@@ -112,7 +136,8 @@ export default function Analyze() {
 
   if (shown) {
     return (
-      <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
+      // The keys keep the form and the result from sharing a scroll position.
+      <ScrollView key="result" className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
         <Text variant="h1" className="font-display text-3xl">
           {t('common.analysis')}
         </Text>
@@ -141,6 +166,8 @@ export default function Analyze() {
 
   return (
     <ScrollView
+      key="form"
+      ref={scroll}
       className="flex-1 bg-background"
       contentContainerClassName="gap-6 p-6"
       keyboardShouldPersistTaps="handled">
@@ -148,14 +175,16 @@ export default function Analyze() {
         {t('common.analyzeApartment')}
       </Text>
 
-      <LocationPicker
-        key={formKey}
-        value={form.location}
-        onChange={(location) => update({ location })}
-        error={errors.location}
-      />
+      <View onLayout={(e) => (tops.current.location = e.nativeEvent.layout.y)}>
+        <LocationPicker
+          key={formKey}
+          value={form.location}
+          onChange={(location) => update({ location })}
+          error={errors.location}
+        />
+      </View>
 
-      <View className="gap-2">
+      <View className="gap-2" onLayout={(e) => (tops.current.askingRent = e.nativeEvent.layout.y)}>
         <Label nativeID="rent">{t('analyze.askingRentLabel')}</Label>
         <Input
           aria-labelledby="rent"
@@ -168,7 +197,7 @@ export default function Analyze() {
         {errors.askingRent && <Text className="text-sm text-destructive">{errors.askingRent}</Text>}
       </View>
 
-      <View className="gap-2">
+      <View className="gap-2" onLayout={(e) => (tops.current.sizeM2 = e.nativeEvent.layout.y)}>
         <Label nativeID="size">{t('analyze.sizeLabel')}</Label>
         <Input
           aria-labelledby="size"
@@ -189,20 +218,22 @@ export default function Analyze() {
         onChange={(rooms) => update({ rooms: rooms! })}
       />
 
-      <View className="gap-4">
+      <View className="gap-4" onLayout={(e) => (tops.current.details = e.nativeEvent.layout.y)}>
         <View className="gap-1">
           <Text variant="h3">{t('analyze.moreDetails')}</Text>
           <Text variant="muted">{t('analyze.moreDetailsHint')}</Text>
         </View>
-        <Stepper
-          label={t('common.floor')}
-          value={form.floor}
-          min={0}
-          max={50}
-          optional
-          onChange={(floor) => update({ floor })}
-        />
-        {errors.floor && <Text className="text-sm text-destructive">{errors.floor}</Text>}
+        <View className="gap-2" onLayout={(e) => (tops.current.floor = e.nativeEvent.layout.y)}>
+          <Stepper
+            label={t('common.floor')}
+            value={form.floor}
+            min={0}
+            max={50}
+            optional
+            onChange={(floor) => update({ floor })}
+          />
+          {errors.floor && <Text className="text-sm text-destructive">{errors.floor}</Text>}
+        </View>
         <Stepper
           label={t('common.buildingFloors')}
           value={form.buildingFloors}
@@ -211,7 +242,7 @@ export default function Analyze() {
           optional
           onChange={(buildingFloors) => update({ buildingFloors })}
         />
-        <View className="gap-2">
+        <View className="gap-2" onLayout={(e) => (tops.current.yearBuilt = e.nativeEvent.layout.y)}>
           <Label nativeID="year">{t('common.yearBuilt')}</Label>
           <Input
             aria-labelledby="year"
@@ -268,7 +299,7 @@ export default function Analyze() {
       {failed && (
         <View className="gap-2" role="alert">
           <Text className="text-sm text-destructive">
-            {t('analyze.failed')}
+            {t(`analyze.failed.${failed}`)}
           </Text>
           <Button variant="outline" onPress={submit} disabled={loading}>
             <Text>{t('common.retry')}</Text>
@@ -276,8 +307,9 @@ export default function Analyze() {
         </View>
       )}
       <Button onPress={submit} disabled={loading}>
-        {loading ? <ActivityIndicator accessibilityLabel={t('common.analyzing')} /> : <Text>{t('analyze.submit')}</Text>}
+        <Text>{t('analyze.submit')}</Text>
       </Button>
+      {loading && <Waiting label={t('common.analyzing')} />}
       <Button
         variant="ghost"
         onPress={() => {

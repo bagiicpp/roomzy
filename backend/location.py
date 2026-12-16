@@ -23,6 +23,7 @@ from dataclasses import dataclass
 import httpx
 
 from backend.cache import TTLCache, rounded
+from backend.geocode import USER_AGENT
 from backend.schemas import LocationResults, NearbyService, TravelTime
 from ml.poland import distance_km
 
@@ -68,7 +69,7 @@ class Service:
 
 
 def client() -> httpx.Client:
-    return httpx.Client(timeout=TIMEOUT_SECONDS)
+    return httpx.Client(timeout=TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT})
 
 
 def time_left(deadline: float) -> float:

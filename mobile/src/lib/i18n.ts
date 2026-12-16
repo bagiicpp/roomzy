@@ -25,6 +25,7 @@ export const en = {
   'common.outdated': 'Outdated: your preferences changed since this Analysis.',
   'common.analyzeApartment': 'Analyze an apartment',
   'common.analyzing': 'Analyzing',
+  'common.waking': 'The server is waking up. This can take about a minute.',
   'common.compare': 'Compare',
   'common.rooms': 'Rooms',
   'common.floor': 'Floor',
@@ -73,9 +74,12 @@ export const en = {
   'home.title': 'Smarter renting starts here.',
   'home.noPrefsTitle': 'No preferences yet',
   'home.noPrefsBody': 'Set your budget, destination and amenities to get a suitability score for each apartment.',
-  'home.budget': 'Budget: {value}',
+  'home.intro': 'See whether an asking rent is in line with the estimate, and how well the apartment fits you.',
+  'home.yourPreferences': 'Your preferences',
+  'home.budget': 'Budget',
   'home.budgetValue': '€{n}/month',
-  'home.destination': 'Destination: {value}',
+  'home.recent': 'Recently saved',
+  'home.seeAll': 'See all',
   'home.setPreferences': 'Set preferences',
 
   'saved.title': 'Saved apartments',
@@ -99,8 +103,11 @@ export const en = {
   'apartment.cancel': 'Cancel',
   'apartment.delete': 'Delete',
   'apartment.reanalyze': 'Re-analyze',
-  'apartment.reanalyzeFailed':
+  'apartment.incomplete': 'Part of this Analysis was unavailable. Re-analyze to try again.',
+  'apartment.reanalyzeFailed.connection':
     'Could not re-analyze. The saved Analysis is kept; check your connection and try again.',
+  'apartment.reanalyzeFailed.server':
+    'Could not re-analyze: the server has a problem. The saved Analysis is kept; try again later.',
 
   'analyze.saveFailedTitle': 'Could not save',
   'analyze.saveFailedBody': 'The apartment was not saved. Try again.',
@@ -112,7 +119,10 @@ export const en = {
   'analyze.sizeLabel': 'Size, m²',
   'analyze.moreDetails': 'More details',
   'analyze.moreDetailsHint': 'Optional. More details, more accurate estimate.',
-  'analyze.failed': 'Could not analyze this apartment. Your input is kept; check your connection and try again.',
+  'analyze.failed.connection':
+    'Could not analyze this apartment. Your input is kept; check your connection and try again.',
+  'analyze.failed.server':
+    'Could not analyze this apartment: the server has a problem. Your input is kept; try again later.',
   'analyze.submit': 'Analyze',
   'analyze.clear': 'Clear form',
   'analyze.choice': '{label}: {choice}',
@@ -138,7 +148,9 @@ export const en = {
 
   'location.address': 'Address',
   'location.search': 'Search for an address',
-  'location.searchFailed': 'Address search failed. Check your connection and try again.',
+  'location.searching': 'Searching',
+  'location.searchFailed.connection': 'Address search failed. Check your connection and try again.',
+  'location.searchFailed.server': 'Address search is not working right now. This is a problem on our side; try again later.',
   'location.none': 'No address found.',
   'location.use': 'Use address {label}',
   'location.mapLabel': 'Map with the apartment pin. Tap the map to move the pin.',
@@ -205,6 +217,7 @@ export const sl: Record<Key, string> = {
   'common.outdated': 'Zastarelo: tvoje preference so se spremenile od te analize.',
   'common.analyzeApartment': 'Analiziraj stanovanje',
   'common.analyzing': 'Analiziranje',
+  'common.waking': 'Strežnik se prebuja. To lahko traja približno minuto.',
   'common.compare': 'Primerjaj',
   'common.rooms': 'Sobe',
   'common.floor': 'Nadstropje',
@@ -254,9 +267,12 @@ export const sl: Record<Key, string> = {
   'home.noPrefsTitle': 'Preferenc še ni',
   'home.noPrefsBody':
     'Nastavi proračun, cilj in ugodnosti, da dobiš oceno primernosti za vsako stanovanje.',
-  'home.budget': 'Proračun: {value}',
+  'home.intro': 'Preveri, ali se oglaševana najemnina ujema z oceno in kako dobro ti stanovanje ustreza.',
+  'home.yourPreferences': 'Tvoje preference',
+  'home.budget': 'Proračun',
   'home.budgetValue': '€{n}/mesec',
-  'home.destination': 'Cilj: {value}',
+  'home.recent': 'Nazadnje shranjeno',
+  'home.seeAll': 'Prikaži vse',
   'home.setPreferences': 'Nastavi preference',
 
   'saved.title': 'Shranjena stanovanja',
@@ -281,8 +297,11 @@ export const sl: Record<Key, string> = {
   'apartment.cancel': 'Prekliči',
   'apartment.delete': 'Izbriši',
   'apartment.reanalyze': 'Ponovno analiziraj',
-  'apartment.reanalyzeFailed':
+  'apartment.incomplete': 'Del te analize ni bil na voljo. Analiziraj ponovno, da poskusiš še enkrat.',
+  'apartment.reanalyzeFailed.connection':
     'Ponovna analiza ni uspela. Shranjena analiza je ohranjena; preveri povezavo in poskusi znova.',
+  'apartment.reanalyzeFailed.server':
+    'Ponovna analiza ni uspela: na strežniku je prišlo do težave. Shranjena analiza je ohranjena; poskusi pozneje.',
 
   'analyze.saveFailedTitle': 'Shranjevanje ni uspelo',
   'analyze.saveFailedBody': 'Stanovanje ni bilo shranjeno. Poskusi znova.',
@@ -294,8 +313,10 @@ export const sl: Record<Key, string> = {
   'analyze.sizeLabel': 'Velikost, m²',
   'analyze.moreDetails': 'Več podrobnosti',
   'analyze.moreDetailsHint': 'Neobvezno. Več podrobnosti, natančnejša ocena.',
-  'analyze.failed':
+  'analyze.failed.connection':
     'Stanovanja ni bilo mogoče analizirati. Vnos je ohranjen; preveri povezavo in poskusi znova.',
+  'analyze.failed.server':
+    'Stanovanja ni bilo mogoče analizirati: na strežniku je prišlo do težave. Vnos je ohranjen; poskusi pozneje.',
   'analyze.submit': 'Analiziraj',
   'analyze.clear': 'Počisti obrazec',
   'analyze.choice': '{label}: {choice}',
@@ -321,7 +342,9 @@ export const sl: Record<Key, string> = {
 
   'location.address': 'Naslov',
   'location.search': 'Poišči naslov',
-  'location.searchFailed': 'Iskanje naslova ni uspelo. Preveri povezavo in poskusi znova.',
+  'location.searching': 'Iskanje',
+  'location.searchFailed.connection': 'Iskanje naslova ni uspelo. Preveri povezavo in poskusi znova.',
+  'location.searchFailed.server': 'Iskanje naslova trenutno ne deluje. Težava je na naši strani; poskusi pozneje.',
   'location.none': 'Naslova nismo našli.',
   'location.use': 'Uporabi naslov {label}',
   'location.mapLabel':
