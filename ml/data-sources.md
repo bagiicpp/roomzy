@@ -245,6 +245,47 @@ The pooled model is still the lowest MAE in both runs. In the comparison run it 
 
 This supports decision 6 (pooled DE + PL), with the ensemble as an equal alternative on this evidence.
 
+### Slovenian data search and validation listings (issue #16)
+
+Searched 2026-12-15. This updates the #4 search above; nothing here changes the model. "Not stated" means the source's own page does not say.
+
+**Slovenian rental data**, on the decision 2 criteria:
+
+| Source | Rows in Maribor / Ljubljana | Rent definition | Features | Licence | Recency | Recommendation |
+| --- | --- | --- | --- | --- | --- | --- |
+| [najemnine.si](https://najemnine.si/en/) (medians of nepremicnine.net and Bolha ads) | No rows, only medians over 198 / 757 ads | Advertised rent; running costs, deposit and fees not included | None per apartment | CC BY 4.0 | Captured 11 Dec 2026 | **Don't use for training. Use as a check** on our city medians (below) |
+| [GURS ETN](https://podatki.gov.si/dataset/evidenca-trga-nepremicnin) | Rental deals included; no bulk download on the open-data page (#3 covers the yearly archives) | Contracted rent | No exact location in the public viewer | Open-data page: no licence specified, points to GURS's general terms (CC BY 4.0, see #4) | Page updated Aug 2026 | **Don't use.** Quality problems as in #4; UIRS found ETN rents far below advertised ones (10.28 vs 17.82 EUR/m² in Ljubljana, 7.14 vs 11.28 in Maribor, Oct to Dec 2024, as reported by [KW Slovenia](https://kwslovenia.com/vsebine/blog/2877-oglasevane-najemnine-v-ljubljani-in-mariboru-kaj-pokazejo-podatki-in-cesa-ne)) |
+| [UIRS ZNAJT](https://www.uirs.si/portals/0/dokumenti/znajt/znajt-letno-porocilo.pdf) ad analysis | 11,925 cleaned ads, Oct 2024 to Sep 2025 (per KW Slovenia); rows not published as far as we found | Advertised | Aggregates by city and room count | Not checked | Sep 2025 | **Don't use for training**; already our median source. Asking UIRS for rows is a new option next to Meganet (#4) |
+| Paid scrapers of nepremicnine.net (e.g. on Apify) | Any | Advertised | As on the portal | The portal's terms forbid it | Live | **Don't use** |
+| Kaggle, GitHub | No Slovenian rental dataset found | | | | | Nothing to use |
+
+**Datasets with features we lack** (condition, furnished, coordinates):
+
+| Source | What it adds | Why not now | Recommendation |
+| --- | --- | --- | --- |
+| [French ads](https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0260405) (Chapelle and Eyméoud, 2022; about 4.3 million ads, Dec 2015 to Jan 2018) | Furnished or not, coordinates (about 40 % at address or neighbourhood level), size, rooms, lift, balcony | Rows only on request from Sciences Po (LIEPP); about 70 % of rents include some charges, a different rent definition; old | **Don't use now.** Best candidate if a third country is ever added |
+| [Mid-term Rental Listings Geodatabase](https://zenodo.org/records/19171848) (13 European cities, 2025 and 2026, CC BY 4.0) | Coordinates | Files are restricted; size, condition and furnishing not stated; mid-term rentals; no Slovenia | **Don't use** |
+| [Property Rental Listings](https://www.kaggle.com/datasets/harshalhonde/property-rental-listings-dataset/data) (Kaggle) | Reportedly a furnished flag | The page did not load, so country, size and origin are unverified | **Don't use** unless verified |
+| GeoNames postcodes and cities (CC BY 4.0) | Approximate coordinates for the Germany rows | | **Used in #34**, not adopted |
+
+**Can immo_data's `condition` be mapped to the validation listings?** Only roughly, and not from the columns we have. `condition` is filled for 75 % of the German rows and does carry signal. Median rent per m² relative to the city median (268,330 cleaned rows, not corrected for year built or size):
+
+| `condition` | Rows | Relative rent | `condition` | Rows | Relative rent |
+| --- | --- | --- | --- | --- | --- |
+| first_time_use | 21,923 | 1.25 | modernized | 17,169 | 0.97 |
+| mint_condition | 21,902 | 1.12 | well_kept | 66,494 | 0.95 |
+| first_time_use_after_refurbishment | 15,670 | 1.08 | negotiable | 2,203 | 0.91 |
+| refurbished | 26,939 | 0.99 | need_of_renovation | 1,361 | 0.87 |
+| fully_renovated | 26,333 | 0.98 | (missing) | 68,333 | 0.99 |
+
+Nepremicnine.net shows no condition class that we saw. It does show a **refurbishment year** ("adaptirano l. 2023") on many ads, which corresponds to immo_data's `lastRefurbish` (30 % filled). Mapping free-text condition by hand would be one person's judgement per listing; the refurbishment year is a fact anyone reads the same way. Poland has its own `condition` with only `premium` and `low` (28 % filled in June 2024), which fits neither. **Recommendation:** don't map `condition`. If a condition feature is tried, collect the refurbishment year with the listings and test `lastRefurbish`.
+
+**Furnished:** many ads state it ("polno / delno opremljeno"), but neither training set has such a column; immo_data's `hasKitchen` (fitted kitchen) is not the same thing. Not usable without new training data.
+
+**City medians.** najemnine.si's medians are above the 2024 UIRS values that scale every estimate: Maribor 12.13 vs 11.28 EUR/m² (+8 %), Ljubljana 18.89 vs 17.82 (+6 %). The methods differ, so this does not prove the UIRS values are outdated, but it points the same way as the Maribor underestimate in #37. Not changed here: it would change the model's output, so it is a team decision.
+
+**Validation listings: still 60, target of 100 not reached.** On 2026-12-15 nepremicnine.net list pages were opened one by one in a browser. After about a dozen pages the portal answered one with a bot check (Cloudflare, HTTP 403), so collection stopped there. No listing was added: list pages don't say whether utilities are included, and the one ad that had been opened did not say either, so nothing met the #7 rule. The portal's robots.txt allows `/oglasi-oddaja/`, but its terms ban automated retrieval and allow copying single results only for personal, non-commercial use. **The remaining 40 listings should be collected by hand by a team member**, or requested from Meganet (#4). Also record the refurbishment year and furnishing then.
+
 ## Building features (issue #35)
 
 Run 2026-12-13. Code: `ml/building.py`, run with `uv run python -m ml.building` (needs both datasets; it fits 20 pooled models, which took roughly 15 to 25 minutes on a busy machine). It adds five building features to the pooled model and compares against the current one with the same cleaning, 80/20 splits (seed 42), fitting and scoring as #10 and #16 (`ml.combined` functions, reached by patching `combined.pooled_features` for the experiment only; `POOLED_FEATURES`, `ml/train.py` and the production artifact are untouched). The "current" rows reproduce the #10 and #16 pooled numbers exactly.
@@ -380,3 +421,52 @@ No validation segment is clearly worse: with 30 or fewer listings per segment ev
 6. Floor does not matter much anywhere (all floor segments within 1 point in Germany and Poland).
 
 These limits go into the model card (#40).
+
+## Location features (issue #34)
+
+Run 2026-12-15. Code: `ml/location.py`, run with `uv run python -m ml.location` (needs both datasets and the two GeoNames files below; it fits 15 pooled models). Production features, `ml/train.py` and the artifact are untouched.
+
+**Why.** The production model already has `centreDistance` and `collegeDistance`, but both are empty for every German row, so it learns the effect of location from Poland only. #37 found the largest German cities to be the worst segment.
+
+**Features and what each country can supply:**
+
+| Feature | Germany | Poland | Slovenian listings |
+| --- | --- | --- | --- |
+| `centreDistance` (km to the city centre) | **New:** from the postcode's point to the city's point. immo_data has no coordinates, only postcodes | In the dataset | From `lat`/`lon`, as in production |
+| `logPopulation` (log10 of city population) | **New** | **New** | **New** |
+| `collegeDistance` | Still empty: no college locations collected | In the dataset | From `lat`/`lon`, as in production |
+
+German distances are known for 56.5 % of rows (median 2.9 km; Poland 3.5 km). The rest are mostly rural districts (*Landkreise*), which have no single centre, plus unknown postcodes and distances over 30 km, treated as a wrong match; all stay empty. A postcode point is an area average, and in some cities several postcodes share one point (Leipzig: 31 entries, 16 points), so German distances are coarse. Validation listings without coordinates also have no distance.
+
+**Data.** [GeoNames](https://www.geonames.org), licence CC BY 4.0 (credit GeoNames). Download [DE.zip](https://download.geonames.org/export/zip/DE.zip) (postcodes, 0.4 MB) and [cities15000.zip](https://download.geonames.org/export/dump/cities15000.zip) (cities, 3.4 MB) into `ml/data/geonames/` and leave them zipped.
+
+**Setup.** Same cleaning, 80/20 splits (seed 42), target, weights, default settings and scoring as the production setup in #10, #16 and #35; "current" reproduces their numbers exactly. Adoption rule, written into `ml/location.py` before the first run: the 95 % CI on all validation listings lies below 0, the mean over five model seeds is better too, and neither in-country MAE is clearly worse.
+
+**MAE**, model seed 42:
+
+| Score | Current | Centre distance | Centre distance + population |
+| --- | --- | --- | --- |
+| Germany test (EUR) | 111.1 | 106.7 | 102.1 |
+| Poland test (PLN) | 547.7 | 554.4 | 532.0 |
+| Validation Maribor (30) | 79.9 | 80.9 | 83.3 |
+| Validation Ljubljana (30) | 78.8 | 72.6 | 79.3 |
+| Validation all (60) | 79.4 | 76.8 | 81.3 |
+| Validation all, mean of 5 seeds | 79.8 | 77.3 | 80.8 |
+
+**Paired bootstrap** against the current model (`ml.building.paired_bootstrap`, 10,000 resamples, seed 42; negative is better):
+
+| Set | Centre distance | Centre distance + population |
+| --- | --- | --- |
+| Germany test (n = 53,666) | −4.39 (CI −4.77 to −4.02) | −9.01 (CI −9.53 to −8.49) |
+| Germany test, rows with a distance (n = 30,458) | −7.33 (CI −7.97 to −6.68) | −15.36 (CI −16.28 to −14.47) |
+| Poland test (PLN, n = 7,565) | +6.76 (CI +3.71 to +9.86) | −15.64 (CI −21.65 to −9.83) |
+| Validation Maribor | +1.01 (CI −4.90 to +7.77) | +3.46 (CI −5.54 to +12.50) |
+| Validation Ljubljana | −6.21 (CI −12.70 to +0.44) | +0.46 (CI −9.33 to +11.51) |
+| Validation all (60) | −2.60 (CI −7.11 to +2.04) | +1.96 (CI −4.67 to +8.85) |
+
+**Result: not adopted.**
+
+- *Centre distance* clearly helps in Germany (4 % lower MAE) but makes Poland slightly worse (1 %). On the Slovenian listings it is 2.6 EUR better, with a CI that includes 0. All of that gain is in Ljubljana, and the five-seed mean agrees in direction. This is the most promising feature tried so far, but not evidence enough.
+- *Population* gives the largest in-country gains and none on the Slovenian listings. A likely reason (not tested): it nearly identifies the city, so the model learns each city's own level, and that does not carry over to cities it has never seen.
+
+**Recommendation.** Keep the production model. Re-run `ml.location` when the validation set reaches 100 listings (#16). If centre distance passes the rule then, the adoption step is to have `ml/germany.py` supply `centreDistance` and retrain.

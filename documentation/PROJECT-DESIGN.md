@@ -1,62 +1,51 @@
 # Roomzy: Project Design
 
-Status: Draft for team review. All capabilities below are planned.
+Describes the first version as built (2026-12-15). Decisions and their reasons are in [CONTEXT.md](../CONTEXT.md), terms in [GLOSSARY.md](../GLOSSARY.md).
 
 ## Problem and intended users
 
-Students searching for a rental apartment must compare asking prices, apartment characteristics, and locations across separate listings. A low asking price may come with a poor location, while a more expensive apartment may better match the student's needs. Listings alone do not provide a consistent comparison.
+Students searching for a rental apartment must compare asking rents, apartment characteristics and locations across separate listings. A low asking rent may come with a poor location, while a more expensive apartment may better match the student's needs. Listings alone do not provide a consistent comparison.
 
-Roomzy is a mobile application that helps students evaluate apartments they have found. It estimates monthly rent from property characteristics and presents a separate, personalized suitability score. The application supports a decision; an estimate does not establish the correct market price or guarantee that a listing is legitimate.
+Roomzy is a mobile application that helps students evaluate apartments they have found. It estimates monthly rent from an apartment's characteristics and presents a separate, personal suitability score. The application supports a decision; an estimate does not establish the correct market price or guarantee that a listing is genuine.
 
-The primary user is a student seeking an apartment near a university or another chosen destination. A secondary use is comparing several apartments before arranging viewings.
+The primary user is a student seeking an apartment near a university or another chosen destination. A secondary use is comparing two apartments before arranging viewings.
 
-## Proposed first version
+## Scope
 
-The first version follows one complete journey: enter an apartment, analyze it, inspect the result, save it, and compare it with another apartment.
+The first version follows one complete journey: set preferences, enter an apartment, get its Analysis, save it, and compare it with another apartment.
 
-The following scope choices are proposals, awaiting review:
-
-- Users enter apartment details manually. A listing URL is an optional reference and is not fetched automatically.
-- The first dataset covers one selected city or region. Predictions outside its supported coverage are unavailable.
-- Rent is expressed in EUR per month, excluding utilities and deposits. The dataset must support this definition.
-- Preferences and saved apartments remain on the device. Accounts and synchronization are outside the first version.
-- The backend estimates rent and calculates analysis results. Model training runs separately from user requests.
+- Students enter apartment details by hand. Listings are not imported.
+- Coverage is Maribor and Ljubljana. Elsewhere there is no estimated rent; the rest of the Analysis still works.
+- Rent is EUR per month, excluding utilities and deposits.
+- Preferences and saved apartments stay on the device. There are no accounts and no synchronization.
+- The backend computes the whole Analysis in one request. Model training runs separately.
+- The app is available in English and Slovenian.
 
 ## Main functionality
 
-| Feature | Planned behavior | Completion criterion |
-| --- | --- | --- |
-| Apartment entry | Enter asking rent, size, room count, location, and available amenities. Optionally add a title and source URL. | Invalid or missing required values are identified before analysis. |
-| Rent estimate | Predict monthly rent from supported property characteristics. | The result identifies its currency, rent definition, and model version, or explains why no estimate is available. |
-| Personalized score | Score suitability from 0 to 10 using affordability, location, size, amenities, and explicit preferences. | Users can inspect the component scores; incomplete analysis is clearly labeled. |
-| Location analysis | Show the apartment, the chosen destination, and available nearby services. | Distance labels identify the measurement method and unavailable data. |
-| Save apartments | Store entered details and the latest analysis locally. | Saved apartments remain available after restarting the application and can be deleted. |
-| Comparison | Compare two saved apartments using the same criteria. | Asking rent, estimated rent, characteristics, and score components appear side by side. |
-| Explanation | Explain the estimate using the selected model's supported explanation method. | Model-wide importance is distinguished from an explanation of this specific prediction. |
+| Feature | Behavior |
+| --- | --- |
+| Preferences | Budget, target size, destination, desired amenities and the weight of each score component. All optional. |
+| Apartment entry | Asking rent, size, rooms and location are required. Floor, building floors, year built, balcony and lift are optional and can stay unknown. Furnished and parking can be ticked. |
+| Estimated rent | A rent from the ML model with its likely range and model version, or the reason there is none. |
+| Explanation | How much size, rooms, floor, building age, balcony and lift, and location moved this estimate. Model-wide importance is shown separately. |
+| Suitability score | 0 to 10 from affordability, location, size and amenities, each shown with its weight. |
+| Location results | Walking and cycling time to the destination; groceries, transit stops, pharmacies and gyms within 1 km, with the walking distance to the nearest. |
+| Saved apartments | Stored on the device with their latest Analysis, readable offline. Marked outdated when preferences change, and can be re-analyzed or deleted. |
+| Compare | Two saved apartments side by side on the same criteria. |
 
-## Prediction and suitability are separate
+## Estimated rent and suitability are separate
 
-The rent estimate answers: "What monthly rent does the model predict for this property?" Asking rent is compared with that estimate after prediction; it must not be used as a model input when predicting the same rent.
+The estimated rent answers: "What monthly rent does the model predict for this apartment?" The asking rent is compared with it afterwards and is never a model input.
 
-The suitability score answers: "How well does this apartment match this student's preferences?" A low rent estimate does not automatically imply a high suitability score. The score must expose its criteria rather than appear to be an objective quality rating.
-
-Preferences include a monthly rent budget excluding utilities, a target apartment size, a destination such as the user's university, and desired amenities. The initial scoring formula and criterion weights remain to be agreed upon.
+The suitability score answers: "How well does this apartment match this student's preferences?" A favourable rent difference does not raise the score; affordability compares the asking rent with the student's budget.
 
 ## Quality requirements
 
-- Preserve entered details if analysis fails, and allow retrying without re-entering the form.
-- Keep saved information accessible without a network connection; fresh analysis requires connectivity.
-- Validate requests on the server as well as in the mobile interface.
-- Provide readable labels, sufficient contrast, accessible controls, and text alternatives to map information.
-- Do not present missing data as zero, fabricate nearby services, or display a prediction when no trained model is available.
-- Send only the inputs needed for analysis. Do not collect the user's live location for the proposed flow.
+- Entered details survive a failed analysis or an app restart, and the analysis can be retried.
+- Saved apartments are readable without a connection; a new Analysis needs one.
+- Requests are validated in the app and again on the server.
+- Missing data is shown as unavailable with a reason, never as zero, and is never invented.
+- Only the inputs needed for the analysis are sent. The student's live location is not used.
 
-## Decisions needed before implementation
-
-1. Confirm manual entry as the initial workflow.
-2. Select the supported city or region and a usable rental dataset.
-3. Confirm the rent definition, required property fields, and treatment of missing features.
-4. Agree on the suitability formula and the explanation method.
-5. Confirm local storage without accounts and select the initial mobile test platform.
-
-See [user scenarios](USER-SCENARIOS.md), [wireframes](PROTOTYPE.md), and [technical design](TECHNICAL-DESIGN.md) for the corresponding behavior and structure.
+See [user scenarios](USER-SCENARIOS.md), [wireframes](PROTOTYPE.md), [technical design](TECHNICAL-DESIGN.md) and the [model card](MODEL-CARD.md).
