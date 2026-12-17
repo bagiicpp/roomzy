@@ -3,10 +3,12 @@ import { Pressable, View } from 'react-native';
 import MapView, { Marker, type LatLng } from 'react-native-maps';
 import { useColorScheme } from 'nativewind';
 
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
-import { geocode, FIXTURES, type GeocodeResult } from '@/lib/api';
+import { Waiting } from '@/components/waiting';
+import { failureOf, geocode, FIXTURES, type Failure, type GeocodeResult } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { coveredCity, type PickedLocation } from '@/lib/apartment';
 
@@ -29,10 +31,13 @@ export function LocationPicker({ value, onChange, error }: Props) {
   const map = useRef<MapView>(null);
   const [query, setQuery] = useState(value?.label ?? '');
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Failure | null>(null);
+  const [answered, setAnswered] = useState<string | null>(null); // the query results and failed belong to
+  const [attempt, setAttempt] = useState(0);
 
   // Not searching for an empty, short or just-picked address.
   const searching = query.trim().length >= MIN_QUERY_LENGTH && query.trim() !== value?.label;
+  const pending = searching && answered !== query.trim();
 
   useEffect(() => {
     if (!searching) return;
@@ -42,20 +47,22 @@ export function LocationPicker({ value, onChange, error }: Props) {
       search(q)
         .then((r) => {
           if (stale) return;
-          setFailed(false);
+          setFailed(null);
           setResults(r);
+          setAnswered(q);
         })
-        .catch(() => {
+        .catch((error) => {
           if (stale) return;
-          setFailed(true);
+          setFailed(failureOf(error));
           setResults(null);
+          setAnswered(q);
         });
     }, DEBOUNCE_MS);
     return () => {
       stale = true;
       clearTimeout(timer);
     };
-  }, [query, searching]);
+  }, [query, searching, attempt]);
 
   function pick({ label, latitude, longitude }: GeocodeResult) {
     onChange({ label, latitude, longitude });
@@ -63,7 +70,16 @@ export function LocationPicker({ value, onChange, error }: Props) {
     map.current?.animateToRegion({ latitude, longitude, latitudeDelta: ZOOM, longitudeDelta: ZOOM });
   }
 
-  const movePin = ({ latitude, longitude }: LatLng) => value && onChange({ ...value, latitude, longitude });
+  function retry() {
+    setAnswered(null);
+    setAttempt(attempt + 1);
+  }
+
+  function movePin({ latitude, longitude }: LatLng) {
+    if (!value) return;
+    onChange({ ...value, latitude, longitude });
+    map.current?.animateCamera({ center: { latitude, longitude } });
+  }
   const city = value && coveredCity(value.latitude, value.longitude);
 
   return (
@@ -76,12 +92,16 @@ export function LocationPicker({ value, onChange, error }: Props) {
         value={query}
         onChangeText={setQuery}
       />
-      {searching && failed && (
-        <Text className="text-sm text-destructive">
-          {t('location.searchFailed')}
-        </Text>
+      {pending && <Waiting label={t('location.searching')} />}
+      {searching && !pending && failed && (
+        <View className="gap-2" role="alert">
+          <Text className="text-sm text-destructive">{t(`location.searchFailed.${failed}`)}</Text>
+          <Button variant="outline" onPress={retry}>
+            <Text>{t('common.retry')}</Text>
+          </Button>
+        </View>
       )}
-      {searching && results?.length === 0 && <Text variant="muted">{t('location.none')}</Text>}
+      {searching && !pending && results?.length === 0 && <Text variant="muted">{t('location.none')}</Text>}
       {searching && results?.map((r) => (
         <Pressable
           key={`${r.label}${r.latitude}${r.longitude}`}
@@ -99,6 +119,8 @@ export function LocationPicker({ value, onChange, error }: Props) {
           <MapView
             ref={map}
             style={{ height: 240, borderRadius: 8 }}
+            // A finger on the map scrolls the form; the map recentres on the pin instead of panning.
+            scrollEnabled={false}
             userInterfaceStyle={colorScheme}
             initialRegion={{ ...value, latitudeDelta: ZOOM, longitudeDelta: ZOOM }}
             onPress={(e) => movePin(e.nativeEvent.coordinate)}

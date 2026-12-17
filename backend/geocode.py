@@ -11,6 +11,8 @@ from backend.inference import covered_city
 from backend.schemas import GeocodeResult
 
 PHOTON_URL = "https://photon.komoot.io/api/"
+# Photon answers httpx's default User-Agent with 403, Overpass with 406 (#57).
+USER_AGENT = "Roomzy/1.0"
 TIMEOUT_SECONDS = 5.0
 LIMIT = 5
 # Results near Slovenia's centre rank first; others are still returned.
@@ -27,7 +29,7 @@ class GeocoderUnavailable(Exception):
 
 
 def client() -> httpx.Client:
-    return httpx.Client(timeout=TIMEOUT_SECONDS)
+    return httpx.Client(timeout=TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT})
 
 
 def search(http: httpx.Client, query: str) -> list[GeocodeResult]:

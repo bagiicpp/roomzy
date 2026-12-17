@@ -1,16 +1,18 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
 
 import { AnalysisView } from '@/components/analysis-view';
 import { ModelImportance } from '@/components/model-importance';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { analyze } from '@/lib/api';
+import { Waiting } from '@/components/waiting';
+import { analyze, failureOf, type Failure } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
 import { t } from '@/lib/i18n';
 import { deleteApartment, loadSaved, replaceAnalysis, type SavedApartment } from '@/lib/saved';
+import { cn } from '@/lib/utils';
 
 export default function Apartment() {
   const db = useSQLiteContext();
@@ -18,7 +20,7 @@ export default function Apartment() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const [saved, setSaved] = useState<SavedApartment | null>(null);
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Failure | null>(null);
 
   // Reload on focus: preferences may have changed since this screen was last shown.
   useFocusEffect(
@@ -31,7 +33,7 @@ export default function Apartment() {
 
   async function reanalyze() {
     if (loading) return;
-    setFailed(false);
+    setFailed(null);
     setLoading(true);
     try {
       const preferences = await getPreferences(db);
@@ -39,8 +41,8 @@ export default function Apartment() {
       const analysis = await analyze({ apartment: saved!.apartment, preferences });
       await replaceAnalysis(db, id, analysis, preferencesRevision); // the stored Analysis stays if analyze failed
       setSaved(await loadSaved(db, id));
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(failureOf(error));
     } finally {
       setLoading(false);
     }
@@ -60,26 +62,40 @@ export default function Apartment() {
     ]);
   }
 
+  const { location, estimateUnavailableReason } = saved.analysis;
+  const incomplete =
+    location.travelTimesUnavailableReason === 'provider_unavailable' ||
+    location.nearbyServicesUnavailableReason === 'provider_unavailable' ||
+    estimateUnavailableReason === 'model_unavailable';
+  const reanalyzeControls = (
+    <>
+      {failed && (
+        <Text className="text-sm text-destructive" role="alert">
+          {t(`apartment.reanalyzeFailed.${failed}`)}
+        </Text>
+      )}
+      <Button variant={saved.outdated || incomplete ? 'default' : 'outline'} onPress={reanalyze} disabled={loading}>
+        <Text>{t('apartment.reanalyze')}</Text>
+      </Button>
+      {loading && <Waiting label={t('common.analyzing')} />}
+    </>
+  );
+
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
       <Text variant="h1" className="font-display text-3xl">
         {saved.locationLabel}
       </Text>
-      {saved.outdated && (
-        <View className="gap-3 rounded-xl border border-destructive p-4">
-          <Text className="text-destructive">{t('common.outdated')}</Text>
-          {failed && (
-            <Text className="text-sm text-destructive" role="alert">
-              {t('apartment.reanalyzeFailed')}
-            </Text>
-          )}
-          <Button onPress={reanalyze} disabled={loading}>
-            {loading ? <ActivityIndicator accessibilityLabel={t('common.analyzing')} /> : <Text>{t('apartment.reanalyze')}</Text>}
-          </Button>
+      {(saved.outdated || incomplete) && (
+        <View className={cn('gap-3 rounded-xl border p-4', saved.outdated ? 'border-destructive' : 'border-border')}>
+          {saved.outdated && <Text className="text-destructive">{t('common.outdated')}</Text>}
+          {incomplete && <Text>{t('apartment.incomplete')}</Text>}
+          {reanalyzeControls}
         </View>
       )}
       <AnalysisView apartment={saved.apartment} analysis={saved.analysis} />
       {saved.analysis.explanation && <ModelImportance />}
+      {!saved.outdated && !incomplete && reanalyzeControls}
       <Button variant="outline" onPress={confirmDelete}>
         <Text>{t('apartment.delete')}</Text>
       </Button>

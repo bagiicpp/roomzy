@@ -4,7 +4,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.geocode import ATTRIBUTION
+from backend import geocode
+from backend.geocode import ATTRIBUTION, USER_AGENT
+from backend.location import client as location_client  # conftest patches the module
 from backend.main import app
 
 FERI = {
@@ -115,3 +117,9 @@ def test_geocode_needs_a_query():
         response = client.get("/geocode", params={"q": ""})
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("client", [geocode.client, location_client])
+def test_provider_requests_identify_the_app(client):
+    with client() as http:
+        assert http.headers["User-Agent"] == USER_AGENT

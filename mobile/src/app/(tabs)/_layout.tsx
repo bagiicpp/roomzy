@@ -12,6 +12,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: t('tab.home'),
+          headerShown: false,
           tabBarIcon: ({ color, size }) => <House {...({ color, size } as IconProps)} />,
         }}
       />

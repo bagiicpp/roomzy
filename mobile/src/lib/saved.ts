@@ -21,6 +21,8 @@ import { AMENITIES, type AmenityCode } from './preferences';
 export type SavedItem = {
   id: number;
   locationLabel: string;
+  sizeM2: number;
+  rooms: number;
   askingRentCents: number | null;
   estimatedRentCents: number | null;
   suitabilityScore: number | null;
@@ -160,12 +162,14 @@ export async function listSaved(db: SQLiteDatabase): Promise<SavedItem[]> {
   const rows = await db.getAllAsync<{
     id: number;
     location_label: string;
+    size_m2: number;
+    rooms: number;
     asking_rent_cents: number | null;
     estimated_rent_cents: number | null;
     suitability_score: number | null;
     preferences_revision: number | null;
   }>(
-    `SELECT a.id, a.location_label, a.asking_rent_cents, n.estimated_rent_cents,
+    `SELECT a.id, a.location_label, a.size_m2, a.rooms, a.asking_rent_cents, n.estimated_rent_cents,
        n.suitability_score, n.preferences_revision
      FROM apartment a JOIN analysis n ON n.apartment_id = a.id
      ORDER BY a.id DESC`,
@@ -173,6 +177,8 @@ export async function listSaved(db: SQLiteDatabase): Promise<SavedItem[]> {
   return rows.map((r) => ({
     id: r.id,
     locationLabel: r.location_label,
+    sizeM2: r.size_m2,
+    rooms: r.rooms,
     askingRentCents: r.asking_rent_cents,
     estimatedRentCents: r.estimated_rent_cents,
     suitabilityScore: r.suitability_score,

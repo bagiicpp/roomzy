@@ -62,7 +62,7 @@ These key scenarios fulfil the assignment's scenario alternative to a use-case d
 1. The student saves the apartment from the result.
 2. It appears in Saved with its asking rent, estimated rent and suitability score.
 3. The student can reopen it, also offline, or delete it.
-4. If preferences have changed since, the apartment is marked outdated and can be re-analyzed.
+4. They can re-analyze it at any time. If preferences have changed since, it is marked outdated; if part of the Analysis was unavailable, the screen suggests re-analyzing.
 
 **Result:** Saved apartments survive a restart.
 

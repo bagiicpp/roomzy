@@ -130,9 +130,17 @@ export type ModelInfo = {
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
+/** The request never got an answer; any other error means the server failed. */
+class ConnectionError extends Error {}
+
+export type Failure = 'connection' | 'server';
+export const failureOf = (error: unknown): Failure => (error instanceof ConnectionError ? 'connection' : 'server');
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!BASE_URL) throw new Error('EXPO_PUBLIC_API_URL is not set.');
-  const res = await fetch(`${BASE_URL}${path}`, init);
+  const res = await fetch(`${BASE_URL}${path}`, init).catch((error) => {
+    throw new ConnectionError(String(error));
+  });
   if (!res.ok) throw new Error(`${init?.method ?? 'GET'} ${path} failed: ${res.status}`);
   return (await res.json()) as T;
 }
