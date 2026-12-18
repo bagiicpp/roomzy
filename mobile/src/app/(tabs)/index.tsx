@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ApartmentCard } from '@/components/apartment-card';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -108,27 +109,7 @@ export default function Home() {
             </Link>
           </View>
           {recent.map((item) => (
-            <Link key={item.id} href={{ pathname: '/apartment/[id]', params: { id: String(item.id) } }} asChild>
-              <Pressable className="flex-row items-center gap-3 rounded-xl border border-border bg-card p-4">
-                <View className="flex-1 gap-1">
-                  <Text variant="large">{item.locationLabel}</Text>
-                  <Text variant="muted">
-                    {[
-                      item.askingRentCents != null &&
-                        t('common.perMonth', { value: euros(item.askingRentCents) }),
-                      `${decimal(item.sizeM2)} m²`,
-                      `${t('common.rooms')}: ${decimal(item.rooms)}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Text>
-                  {item.outdated && <Text className="text-sm text-destructive">{t('saved.outdated')}</Text>}
-                </View>
-                <Text className="rounded-full bg-accent px-3 py-1 font-sans-medium">
-                  {item.suitabilityScore == null ? t('common.noScore') : decimal(item.suitabilityScore, 1)}
-                </Text>
-              </Pressable>
-            </Link>
+            <ApartmentCard key={item.id} item={item} />
           ))}
         </View>
       )}

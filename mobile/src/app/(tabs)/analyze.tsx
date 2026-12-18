@@ -1,11 +1,9 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Alert, BackHandler, Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 
-import { AnalysisView } from '@/components/analysis-view';
 import { LocationPicker } from '@/components/location-picker';
-import { ModelImportance } from '@/components/model-importance';
 import { Stepper } from '@/components/stepper';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,11 +19,12 @@ import {
   type ApartmentErrors,
   type ApartmentForm,
 } from '@/lib/apartment';
-import { analyze, failureOf, type AnalyzeResponse, type Apartment, type Failure } from '@/lib/api';
+import { analyze, failureOf, type Failure } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
-import { AMENITIES, type AmenityCode, type Preferences } from '@/lib/preferences';
+import { AMENITIES, type AmenityCode } from '@/lib/preferences';
 import { t } from '@/lib/i18n';
-import { saveApartment } from '@/lib/saved';
+import { setNewResult } from '@/lib/result';
+import { nextApartmentId } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 
 // balcony and lift are model inputs: asked with "not sure", under "more details".
@@ -40,36 +39,20 @@ const CHOICES = [
 const ERROR_ORDER = ['location', 'askingRent', 'sizeM2', 'floor', 'yearBuilt'] as const;
 
 export default function Analyze() {
+  // "Analyze another" on a result passes a new value, which starts the form over.
+  const { fresh } = useLocalSearchParams<{ fresh?: string }>();
+  return <AnalyzeForm key={fresh} />;
+}
+
+function AnalyzeForm() {
   const db = useSQLiteContext();
   const [form, setForm] = useState<ApartmentForm | null>(null);
   const [errors, setErrors] = useState<ApartmentErrors>({});
   const [formKey, setFormKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState<Failure | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [shown, setShown] = useState<{
-    apartment: Apartment;
-    locationLabel: string;
-    analysis: AnalyzeResponse;
-    preferences: Preferences;
-    preferencesRevision: number | null;
-    saved: boolean;
-  } | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const tops = useRef<Partial<Record<keyof ApartmentErrors | 'details', number>>>({});
-
-  // Android Back on a result returns to the form instead of leaving the tab.
-  const showingResult = shown !== null;
-  useFocusEffect(
-    useCallback(() => {
-      if (!showingResult) return;
-      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-        setShown(null);
-        return true;
-      });
-      return () => subscription.remove();
-    }, [showingResult]),
-  );
 
   useEffect(() => {
     loadDraft().then(setForm);
@@ -106,15 +89,16 @@ export default function Analyze() {
       const preferences = await getPreferences(db);
       const preferencesRevision = await getPreferencesRevision(db);
       const analysis = await analyze({ apartment: result.value, preferences });
-      setShown({
+      setNewResult({
+        nextId: await nextApartmentId(db),
         apartment: result.value,
         locationLabel: form!.location!.label,
         analysis,
         preferences,
         preferencesRevision,
-        saved: false,
       });
-      // Clear the stored draft but keep the form in state, so Edit still has the input.
+      router.push('/result');
+      // Clear the stored draft but keep the form in state, so going back still has the input.
       saveDraft(EMPTY_FORM);
     } catch (error) {
       setFailed(failureOf(error)); // the draft stays, so the student can retry
@@ -123,55 +107,8 @@ export default function Analyze() {
     }
   }
 
-  async function save() {
-    if (!shown || saving) return;
-    setSaving(true);
-    try {
-      await saveApartment(db, shown.apartment, shown.locationLabel, shown.analysis, shown.preferencesRevision);
-      setShown({ ...shown, saved: true });
-    } catch {
-      Alert.alert(t('analyze.saveFailedTitle'), t('analyze.saveFailedBody'));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (shown) {
-    return (
-      // The keys keep the form and the result from sharing a scroll position.
-      <ScrollView key="result" className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
-        <View className="gap-1">
-          <Text variant="h1" className="font-display text-3xl">
-            {t('common.analysis')}
-          </Text>
-          <Text className="text-muted-foreground">{shown.locationLabel}</Text>
-        </View>
-        <AnalysisView apartment={shown.apartment} analysis={shown.analysis} preferences={shown.preferences} />
-        {shown.analysis.explanation && <ModelImportance />}
-        <Button onPress={save} disabled={saving || shown.saved}>
-          <Text>{shown.saved ? t('analyze.saved') : t('analyze.save')}</Text>
-        </Button>
-        <View className="flex-row gap-3">
-          <Button variant="outline" className="flex-1" onPress={() => setShown(null)}>
-            <Text>{t('analyze.edit')}</Text>
-          </Button>
-          <Button
-            className="flex-1"
-            onPress={() => {
-              setShown(null);
-              setForm(EMPTY_FORM);
-              setFormKey(formKey + 1);
-            }}>
-            <Text>{t('analyze.another')}</Text>
-          </Button>
-        </View>
-      </ScrollView>
-    );
-  }
-
   return (
     <ScrollView
-      key="form"
       ref={scroll}
       className="flex-1 bg-background"
       contentContainerClassName="gap-6 p-6"

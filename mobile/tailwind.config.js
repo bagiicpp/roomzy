@@ -25,22 +25,10 @@ module.exports = {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))',
         },
-        success: {
-          DEFAULT: 'hsl(var(--success))',
-          soft: 'hsl(var(--success-soft))',
-        },
-        warning: {
-          DEFAULT: 'hsl(var(--warning))',
-          soft: 'hsl(var(--warning-soft))',
-        },
-        info: {
-          DEFAULT: 'hsl(var(--info))',
-          soft: 'hsl(var(--info-soft))',
-        },
+        success: 'hsl(var(--success))',
         ink: {
           DEFAULT: 'hsl(var(--ink))',
           foreground: 'hsl(var(--ink-foreground))',
-          accent: 'hsl(var(--ink-accent))',
         },
         muted: {
           DEFAULT: 'hsl(var(--muted))',
@@ -59,13 +47,12 @@ module.exports = {
           foreground: 'hsl(var(--card-foreground))',
         },
       },
-      // documentation/design/foundations.png
-      borderRadius: { sm: '8px', md: '12px', lg: '16px', xl: '24px' },
+      borderRadius: { sm: '8px', md: '14px', lg: '18px', xl: '20px' },
       fontFamily: {
-        sans: ['Geist_400Regular'],
-        'sans-medium': ['Geist_500Medium'],
-        'sans-semibold': ['Geist_600SemiBold'],
-        display: ['Fraunces_600SemiBold'],
+        sans: ['FamiljenGrotesk_400Regular'],
+        'sans-medium': ['FamiljenGrotesk_500Medium'],
+        'sans-semibold': ['FamiljenGrotesk_600SemiBold'],
+        display: ['FamiljenGrotesk_700Bold'],
       },
       borderWidth: {
         hairline: hairlineWidth(),

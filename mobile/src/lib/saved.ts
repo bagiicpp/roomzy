@@ -141,6 +141,12 @@ export async function saveApartment(
   return id;
 }
 
+/** The id the next saved apartment gets (SQLite gives the highest id plus one). */
+export async function nextApartmentId(db: SQLiteDatabase): Promise<number> {
+  const row = await db.getFirstAsync<{ id: number }>('SELECT COALESCE(MAX(id), 0) + 1 AS id FROM apartment');
+  return row!.id;
+}
+
 /** Re-analyze: swaps in a new Analysis; the old one and its rows go in the same transaction. */
 export async function replaceAnalysis(
   db: SQLiteDatabase,

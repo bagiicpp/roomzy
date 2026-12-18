@@ -1,11 +1,12 @@
 import { Link, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
+import { ApartmentCard } from '@/components/apartment-card';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { decimal, euros, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
 import { listSaved, type SavedItem } from '@/lib/saved';
 
 export default function Saved() {
@@ -35,33 +36,7 @@ export default function Saved() {
         </View>
       )}
       {items.map((item) => (
-        <Link
-          key={item.id}
-          href={{ pathname: '/apartment/[id]', params: { id: String(item.id) } }}
-          asChild>
-          <Pressable className="gap-1 rounded-xl border border-border bg-card p-4">
-            <Text variant="large">{item.locationLabel}</Text>
-            <Text variant="muted">
-              {t('saved.rentLine', {
-                asking:
-                  item.askingRentCents == null
-                    ? t('common.notGiven')
-                    : t('common.perMonth', { value: euros(item.askingRentCents) }),
-                estimated:
-                  item.estimatedRentCents == null
-                    ? t('common.unavailable')
-                    : t('common.perMonth', { value: euros(item.estimatedRentCents) }),
-              })}
-            </Text>
-            <Text variant="muted">
-              {item.suitabilityScore == null ? t('common.noScore') : t('saved.score', { value: decimal(item.suitabilityScore, 1) })}
-              {item.suitabilityScore != null &&
-                item.scoredComponents < item.totalComponents &&
-                ` · ${t('common.basedOn', { n: item.scoredComponents, total: item.totalComponents })}`}
-            </Text>
-            {item.outdated && <Text className="text-sm text-destructive">{t('saved.outdated')}</Text>}
-          </Pressable>
-        </Link>
+        <ApartmentCard key={item.id} item={item} />
       ))}
       <Link href="/compare" asChild>
         <Button variant="outline">
