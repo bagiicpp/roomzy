@@ -28,7 +28,7 @@ export default function Home() {
 
   useFocusEffect(
     useCallback(() => {
-      getPreferences(db).then(setPrefs);
+      setPrefs(getPreferences(db));
       listSaved(db).then((items) => setRecent(items.slice(0, RECENT)));
       nextApartmentId(db).then(setNextId);
       // First launch: show the preferences screen once; marked seen now so leaving it never loops.

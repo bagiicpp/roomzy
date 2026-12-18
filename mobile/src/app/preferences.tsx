@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -40,19 +40,17 @@ const WEIGHT_LABELS = [
 export default function PreferencesScreen() {
   const db = useSQLiteContext();
   const { onboarding } = useLocalSearchParams<{ onboarding?: string }>();
-  const [form, setForm] = useState<PreferencesForm | null>(null);
+  const [form, setForm] = useState<PreferencesForm>(() => toForm(getPreferences(db)));
   /** Set once the student switches; until then the destination decides. */
   const [city, setCity] = useState<City | null>(null);
   const insets = useSafeAreaInsets();
   const [errors, setErrors] = useState<Partial<Record<'budget' | 'targetSize', string>>>({});
 
-  useEffect(() => {
-    getPreferences(db).then((p) => setForm(toForm(p)));
-  }, [db]);
-
-  if (!form) return null;
+  const [saving, setSaving] = useState(false);
 
   const shownCity = city ?? (form.destination && destinationCity(form.destination)) ?? 'Maribor';
+  // The switch reacts first, the list below follows.
+  const listedCity = useDeferredValue(shownCity);
 
   const update = (patch: Partial<PreferencesForm>) => setForm({ ...form, ...patch });
   const toggleAmenity = (code: AmenityCode) =>
@@ -63,14 +61,19 @@ export default function PreferencesScreen() {
     });
 
   async function save() {
-    const result = validatePreferences(form!);
+    const result = validatePreferences(form);
     if (!result.ok) {
       setErrors(result.errors);
       return;
     }
     setErrors({});
-    await savePreferences(db, result.value);
-    router.back();
+    setSaving(true);
+    try {
+      await savePreferences(db, result.value);
+      router.back();
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -137,7 +140,7 @@ export default function PreferencesScreen() {
               value={shownCity}
               onChange={setCity}
             />
-            {DESTINATIONS[shownCity].map((place) => {
+            {DESTINATIONS[listedCity].map((place) => {
               const selected = form.destination?.label === place.label;
               return (
                 <Choice
@@ -192,7 +195,7 @@ export default function PreferencesScreen() {
         )}
       </ScrollView>
       <Footer inset={insets.bottom}>
-        <Button size="lg" onPress={save}>
+        <Button size="lg" onPress={save} loading={saving}>
           <Text>{t('preferences.save')}</Text>
         </Button>
       </Footer>

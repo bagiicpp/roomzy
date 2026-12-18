@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
-import { Waiting } from '@/components/waiting';
+import { SlowNotice } from '@/components/waiting';
 import {
   EMPTY_FORM,
   loadDraft,
@@ -88,7 +88,7 @@ function AnalyzeForm() {
     setFailed(null);
     setLoading(true);
     try {
-      const preferences = await getPreferences(db);
+      const preferences = getPreferences(db);
       const preferencesRevision = await getPreferencesRevision(db);
       const analysis = await analyze({ apartment: result.value, preferences });
       setNewResult({
@@ -245,22 +245,15 @@ function AnalyzeForm() {
         </Button>
       </ScrollView>
       <Footer>
-        {loading ? (
-          <View className="min-h-14 justify-center">
-            <Waiting label={t('common.analyzing')} size={44} />
-          </View>
-        ) : (
-          <>
-            {failed && (
-              <Text className="text-sm text-destructive" role="alert">
-                {t(`analyze.failed.${failed}`)}
-              </Text>
-            )}
-            <Button size="lg" onPress={submit}>
-              <Text>{t(failed ? 'common.retry' : 'analyze.submit')}</Text>
-            </Button>
-          </>
+        {loading && <SlowNotice />}
+        {failed && (
+          <Text className="text-sm text-destructive" role="alert">
+            {t(`analyze.failed.${failed}`)}
+          </Text>
         )}
+        <Button size="lg" onPress={submit} loading={loading}>
+          <Text>{t(failed ? 'common.retry' : 'analyze.submit')}</Text>
+        </Button>
       </Footer>
     </Screen>
   );

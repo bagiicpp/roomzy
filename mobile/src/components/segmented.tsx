@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
@@ -21,33 +21,35 @@ export function Segmented<T>({
   value: T;
   onChange: (value: T) => void;
 }) {
-  const [width, setWidth] = useState(0);
   const index = options.findIndex((o) => o.value === value);
   const position = useSharedValue(index);
   useEffect(() => {
     position.set(withSpring(index, MOVE));
   }, [position, index]);
-  const step = (width - 2 * INSET) / options.length;
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: position.get() * step }] }));
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: `${position.get() * 100}%` }] }));
   return (
     <View
       role="radiogroup"
       aria-label={label}
       className="flex-row rounded-md bg-accent"
-      style={{ padding: INSET }}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {width > 0 && (
-        <Animated.View style={[{ position: 'absolute', top: INSET, bottom: INSET, left: INSET, width: step }, thumb]}>
+      style={{ padding: INSET }}>
+      {/* Sized in percent, not measured, so it is in place from the first frame. */}
+      <View style={{ position: 'absolute', top: INSET, bottom: INSET, left: INSET, right: INSET }}>
+        <Animated.View style={[{ height: '100%', width: `${100 / options.length}%` }, thumb]}>
           <View className="flex-1 rounded-[10px] bg-primary" />
         </Animated.View>
-      )}
+      </View>
       {options.map((o, i) => (
         <Pressable
           key={o.label}
           role="radio"
           aria-checked={i === index}
           aria-label={`${label}: ${o.label}`}
-          onPress={() => onChange(o.value)}
+          onPress={() => {
+            // Starts before React renders what the choice changes.
+            position.set(withSpring(i, MOVE));
+            onChange(o.value);
+          }}
           className="min-h-12 flex-1 items-center justify-center px-1">
           <Text className={cn('text-center font-sans-semibold leading-5', i === index && 'text-primary-foreground')}>
             {o.label}

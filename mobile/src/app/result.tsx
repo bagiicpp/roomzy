@@ -2,10 +2,11 @@ import { Redirect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Check } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { AnalysisView } from '@/components/analysis-view';
+import { Dialog } from '@/components/dialog';
 import { ResultScreen } from '@/components/result-screen';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -27,6 +28,7 @@ function NewAnalysis({ result }: { result: NewResult }) {
   const router = useRouter();
   const paint = usePaint(result.nextId);
   const [status, setStatus] = useState<'new' | 'saving' | 'saved'>('new');
+  const [saveFailed, setSaveFailed] = useState(false);
 
   async function save() {
     if (status !== 'new') return;
@@ -36,7 +38,7 @@ function NewAnalysis({ result }: { result: NewResult }) {
       setStatus('saved');
     } catch {
       setStatus('new');
-      Alert.alert(t('analyze.saveFailedTitle'), t('analyze.saveFailedBody'));
+      setSaveFailed(true);
     }
   }
 
@@ -65,7 +67,7 @@ function NewAnalysis({ result }: { result: NewResult }) {
             </Button>
           </View>
         ) : (
-          <Button size="lg" onPress={save} disabled={status === 'saving'}>
+          <Button size="lg" onPress={save} loading={status === 'saving'}>
             <Text>{t('analyze.save')}</Text>
           </Button>
         )
@@ -85,6 +87,15 @@ function NewAnalysis({ result }: { result: NewResult }) {
           <Text>{t('analyze.another')}</Text>
         </Button>
       </View>
+      <Dialog
+        open={saveFailed}
+        title={t('analyze.saveFailedTitle')}
+        body={t('analyze.saveFailedBody')}
+        onClose={() => setSaveFailed(false)}>
+        <Button className="flex-1" onPress={() => setSaveFailed(false)}>
+          <Text>{t('common.ok')}</Text>
+        </Button>
+      </Dialog>
     </ResultScreen>
   );
 }
