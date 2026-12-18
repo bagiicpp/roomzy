@@ -23,7 +23,7 @@ import {
 } from '@/lib/apartment';
 import { analyze, failureOf, type AnalyzeResponse, type Apartment, type Failure } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
-import { AMENITIES, type AmenityCode } from '@/lib/preferences';
+import { AMENITIES, type AmenityCode, type Preferences } from '@/lib/preferences';
 import { t } from '@/lib/i18n';
 import { saveApartment } from '@/lib/saved';
 import { cn } from '@/lib/utils';
@@ -51,6 +51,7 @@ export default function Analyze() {
     apartment: Apartment;
     locationLabel: string;
     analysis: AnalyzeResponse;
+    preferences: Preferences;
     preferencesRevision: number | null;
     saved: boolean;
   } | null>(null);
@@ -109,6 +110,7 @@ export default function Analyze() {
         apartment: result.value,
         locationLabel: form!.location!.label,
         analysis,
+        preferences,
         preferencesRevision,
         saved: false,
       });
@@ -144,7 +146,7 @@ export default function Analyze() {
           </Text>
           <Text className="text-muted-foreground">{shown.locationLabel}</Text>
         </View>
-        <AnalysisView apartment={shown.apartment} analysis={shown.analysis} />
+        <AnalysisView apartment={shown.apartment} analysis={shown.analysis} preferences={shown.preferences} />
         {shown.analysis.explanation && <ModelImportance />}
         <Button onPress={save} disabled={saving || shown.saved}>
           <Text>{shown.saved ? t('analyze.saved') : t('analyze.save')}</Text>

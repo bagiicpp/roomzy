@@ -10,6 +10,7 @@ import type { ScoreComponentName, ServiceCategory, TravelMode } from '@/lib/api'
 import { t } from '@/lib/i18n';
 import { AMENITIES } from '@/lib/preferences';
 import { listSaved, loadSaved, type SavedApartment, type SavedItem } from '@/lib/saved';
+import { partialBasis } from '@/lib/verdict';
 
 const euros = (cents: number) => `€${Math.round(cents / 100)}`;
 
@@ -32,6 +33,12 @@ const CATEGORY_LABELS: Record<ServiceCategory, string> = {
   pharmacy: t('category.pharmacy'),
   gym: t('category.gym'),
 };
+
+/** On its own line under the score; empty when all components have a value. */
+function basis(s: SavedApartment): string {
+  const partial = partialBasis(s.analysis.suitability);
+  return partial ? `\n${t('common.basedOn', partial)}` : '';
+}
 
 type Pair = [SavedApartment, SavedApartment];
 type Row = { label: string; values: [string, string] };
@@ -94,7 +101,7 @@ function buildRows(pair: Pair): { title: string; rows: Row[] }[] {
         rows(pair, t('compare.score'), (s) =>
           s.analysis.suitability.score == null
             ? t('common.noScore')
-            : t('common.outOf10', { value: s.analysis.suitability.score.toFixed(1) }),
+            : t('common.outOf10', { value: s.analysis.suitability.score.toFixed(1) }) + basis(s),
         ),
         ...(Object.keys(COMPONENT_LABELS) as ScoreComponentName[]).map((n) =>
           rows(pair, COMPONENT_LABELS[n], score(n)),

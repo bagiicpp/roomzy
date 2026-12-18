@@ -57,6 +57,9 @@ export default function Saved() {
             </Text>
             <Text variant="muted">
               {item.suitabilityScore == null ? t('common.noScore') : t('saved.score', { value: item.suitabilityScore.toFixed(1) })}
+              {item.suitabilityScore != null &&
+                item.scoredComponents < item.totalComponents &&
+                ` · ${t('common.basedOn', { n: item.scoredComponents, total: item.totalComponents })}`}
             </Text>
             {item.outdated && <Text className="text-sm text-destructive">{t('saved.outdated')}</Text>}
           </Pressable>

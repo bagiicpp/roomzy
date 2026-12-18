@@ -37,6 +37,11 @@ module.exports = {
           DEFAULT: 'hsl(var(--info))',
           soft: 'hsl(var(--info-soft))',
         },
+        ink: {
+          DEFAULT: 'hsl(var(--ink))',
+          foreground: 'hsl(var(--ink-foreground))',
+          accent: 'hsl(var(--ink-accent))',
+        },
         muted: {
           DEFAULT: 'hsl(var(--muted))',
           foreground: 'hsl(var(--muted-foreground))',

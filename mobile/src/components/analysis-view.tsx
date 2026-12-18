@@ -1,5 +1,9 @@
-import { View } from 'react-native';
+import { ChevronDown, ChevronRight } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import type {
   Apartment,
@@ -9,12 +13,14 @@ import type {
   NearbyServicesUnavailableReason,
   ScoreComponentName,
   ServiceCategory,
+  Suitability,
   TravelMode,
   TravelTimesUnavailableReason,
 } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import type { Preferences } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
-import { rentVerdict } from '@/lib/verdict';
+import { partialBasis, rentVerdict, scoreVerdict } from '@/lib/verdict';
 
 const COMPONENT_LABELS: Record<ScoreComponentName, string> = {
   affordability: t('component.affordability'),
@@ -108,6 +114,105 @@ function RentTag({ askingCents, analysis }: { askingCents: number; analysis: Ana
 const maxContribution = (e: Explanation) =>
   Math.max(1, ...e.contributions.map((c) => Math.abs(c.contributionCents)));
 
+/** A Section whose content is hidden until its title is tapped. */
+function Collapsible({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View className="rounded-xl border border-border bg-card">
+      <Pressable
+        role="button"
+        aria-expanded={open}
+        onPress={() => setOpen(!open)}
+        className="min-h-11 flex-row items-center justify-between gap-3 p-4">
+        <Text variant="large" className="flex-1">
+          {title}
+        </Text>
+        <Icon as={open ? ChevronDown : ChevronRight} size={20} className="text-muted-foreground" />
+      </Pressable>
+      {open && <View className="gap-3 px-4 pb-4">{children}</View>}
+    </View>
+  );
+}
+
+const RING_SIZE = 88;
+const RING_STROKE = 6;
+const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+// --ink-accent in global.css, the same in light and dark.
+const RING_COLOR = '#F5E4DC';
+
+function ScoreRing({ score }: { score: number }) {
+  const circle = { cx: RING_SIZE / 2, cy: RING_SIZE / 2, r: RING_RADIUS, strokeWidth: RING_STROKE, fill: 'none' };
+  return (
+    <View className="items-center justify-center" style={{ width: RING_SIZE, height: RING_SIZE }}>
+      <Svg width={RING_SIZE} height={RING_SIZE} style={{ position: 'absolute' }} aria-hidden>
+        <Circle {...circle} stroke={RING_COLOR} strokeOpacity={0.2} />
+        <Circle
+          {...circle}
+          stroke={RING_COLOR}
+          strokeDasharray={[(score / 10) * RING_LENGTH, RING_LENGTH]}
+          transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
+        />
+      </Svg>
+      {/* Larger text would not fit inside the ring. */}
+      <Text
+        className="font-display text-3xl text-ink-foreground"
+        maxFontSizeMultiplier={1.2}
+        aria-label={t('common.outOf10', { value: score.toFixed(1) })}>
+        {score.toFixed(1)}
+      </Text>
+    </View>
+  );
+}
+
+function ScoreCard({ suitability, unknownAmenities }: { suitability: Suitability; unknownAmenities: string[] }) {
+  const { score, components } = suitability;
+  const partial = partialBasis(suitability);
+  return (
+    <View className="gap-4 rounded-xl bg-ink p-4">
+      <View className="flex-row items-center gap-4">
+        {score != null && <ScoreRing score={score} />}
+        <View className="flex-1 gap-1">
+          <Text className="text-sm font-sans-semibold text-ink-foreground" role="heading">
+            {t('common.suitabilityScore')}
+          </Text>
+          <Text variant="large" className="text-ink-foreground">
+            {score == null ? t('view.noScoreComputed') : t(`view.fit.${scoreVerdict(score)}`)}
+          </Text>
+          {score != null && partial && <Text className="text-sm text-ink-foreground">{t('common.basedOn', partial)}</Text>}
+        </View>
+      </View>
+      {components.map((c) => (
+        <View key={c.name} className="gap-1">
+          <View className="flex-row justify-between gap-4">
+            <Text className="flex-1 text-ink-foreground">
+              {COMPONENT_LABELS[c.name]}{' '}
+              <Text className="text-sm text-ink-foreground/70">
+                ({t('view.weight', { n: Math.round(c.weight * 100) })})
+              </Text>
+            </Text>
+            <Text className={c.value == null ? 'text-ink-foreground/70' : 'text-ink-foreground'}>
+              {c.value == null
+                ? COMPONENT_UNAVAILABLE[c.unavailableReason ?? 'data_unavailable']
+                : t('common.outOf10', { value: c.value.toFixed(1) })}
+            </Text>
+          </View>
+          {c.value != null && (
+            <View className="h-2 overflow-hidden rounded-full bg-ink-foreground/20">
+              <View className="h-2 rounded-full bg-ink-accent" style={{ width: `${c.value * 10}%` }} />
+            </View>
+          )}
+          {c.name === 'amenities' && unknownAmenities.length > 0 && (
+            <Text className="text-sm text-ink-foreground">
+              {t('view.unknownAmenities', { list: unknownAmenities.join(', ') })}
+            </Text>
+          )}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View className="gap-3 rounded-xl border border-border bg-card p-4">
@@ -121,11 +226,17 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export function AnalysisView({
   apartment,
   analysis,
+  preferences,
 }: {
   apartment: Apartment;
   analysis: AnalyzeResponse;
+  /** The preferences this Analysis was made with; null when they are no longer known. */
+  preferences: Preferences | null;
 }) {
   const { suitability, location, explanation } = analysis;
+  const unknownAmenities = (preferences?.amenities ?? [])
+    .filter((code) => apartment.amenities?.[code] === undefined)
+    .map((code) => t(`amenity.${code}`));
   const estimateUnavailable =
     analysis.estimateUnavailableReason === 'outside_coverage'
       ? t('view.outsideCoverage')
@@ -167,8 +278,10 @@ export function AnalysisView({
         <Text variant="muted">{t('common.excludingUtilities')}</Text>
       </Section>
 
+      <ScoreCard suitability={suitability} unknownAmenities={unknownAmenities} />
+
       {analysis.estimatedRentCents != null && explanation != null && (
-        <Section title={t('view.whyEstimate')}>
+        <Collapsible title={t('view.whyEstimate')}>
           <Text variant="muted">{t('view.whyBody')}</Text>
           <View className="flex-row justify-between gap-4">
             <Text className="flex-1">{t('view.startingPoint', { size: apartment.sizeM2 })}</Text>
@@ -196,38 +309,10 @@ export function AnalysisView({
               {t('common.perMonth', { value: euros(analysis.estimatedRentCents) })}
             </Text>
           </View>
-        </Section>
+        </Collapsible>
       )}
 
-      <Section title={t('common.suitabilityScore')}>
-        {suitability.score == null ? (
-          <Text>{t('view.noScoreComputed')}</Text>
-        ) : (
-          <Text variant="h3">{t('common.outOf10', { value: suitability.score.toFixed(1) })}</Text>
-        )}
-        {suitability.components.map((c) => (
-          <View key={c.name} className="gap-1">
-            <View className="flex-row justify-between">
-              <Text>
-                {COMPONENT_LABELS[c.name]}{' '}
-                <Text variant="muted">({t('view.weight', { n: Math.round(c.weight * 100) })})</Text>
-              </Text>
-              <Text className={c.value == null ? 'text-muted-foreground' : undefined}>
-                {c.value == null
-                  ? COMPONENT_UNAVAILABLE[c.unavailableReason ?? 'data_unavailable']
-                  : t('common.outOf10', { value: c.value.toFixed(1) })}
-              </Text>
-            </View>
-            {c.value != null && (
-              <View className="h-2 overflow-hidden rounded-full bg-muted">
-                <View className="h-2 rounded-full bg-primary" style={{ width: `${c.value * 10}%` }} />
-              </View>
-            )}
-          </View>
-        ))}
-      </Section>
-
-      <Section title={t('view.locationSection')}>
+      <Collapsible title={t('view.locationSection')}>
         <Text variant="large">{t('view.travel')}</Text>
         {location.travelTimes == null ? (
           <Text variant="muted">
@@ -272,17 +357,18 @@ export function AnalysisView({
             </View>
           ))
         )}
-        {location.attribution.map((line) => (
-          <Text key={line} variant="muted">
-            {line}
-          </Text>
-        ))}
-      </Section>
+      </Collapsible>
 
       <Text variant="muted">
         {t('view.analyzedAt', { date: new Date(analysis.analyzedAt).toLocaleString() })}
         {analysis.modelVersion != null && t('view.model', { version: analysis.modelVersion })}
       </Text>
+      {/* Always visible: the score above uses this data too. */}
+      {location.attribution.map((line) => (
+        <Text key={line} variant="muted">
+          {line}
+        </Text>
+      ))}
     </View>
   );
 }

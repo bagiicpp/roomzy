@@ -32,6 +32,9 @@
     --warning-soft: 42 66.7% 89.4%;
     --info: 220 50% 41.6%;
     --info-soft: 221 48.7% 92.4%;
+    --ink: 196 19.5% 15.1%;
+    --ink-foreground: 43 28% 95.1%;
+    --ink-accent: 19 55.6% 91.2%;
   }
 
   .dark:root {
@@ -60,5 +63,8 @@
     --warning-soft: 38 52.6% 14.9%;
     --info: 219 65.9% 73.5%;
     --info-soft: 222 37.4% 19.4%;
+    --ink: 196 19.5% 15.1%;
+    --ink-foreground: 43 28% 95.1%;
+    --ink-accent: 19 55.6% 91.2%;
   }
 }
