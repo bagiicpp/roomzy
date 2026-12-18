@@ -80,13 +80,13 @@ export default function Home() {
           </Link>
         </View>
       ) : (
-        <View className="gap-3 rounded-xl bg-foreground p-5">
-          <Text className="text-sm font-sans-semibold text-background">{t('home.yourPreferences')}</Text>
+        <View className="gap-3 rounded-xl bg-ink p-5">
+          <Text className="text-sm font-sans-semibold text-ink-foreground">{t('home.yourPreferences')}</Text>
           <View className="flex-row flex-wrap gap-x-6 gap-y-3">
             {facts.map((fact) => (
               <View key={fact.label} className="gap-0.5">
-                <Text className="text-sm text-background/70">{fact.label}</Text>
-                <Text className="font-sans-semibold text-background">{fact.value}</Text>
+                <Text className="text-sm text-ink-foreground/70">{fact.label}</Text>
+                <Text className="font-sans-semibold text-ink-foreground">{fact.value}</Text>
               </View>
             ))}
           </View>
