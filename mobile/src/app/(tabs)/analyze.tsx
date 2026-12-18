@@ -23,7 +23,7 @@ import {
 } from '@/lib/apartment';
 import { analyze, failureOf, type AnalyzeResponse, type Apartment, type Failure } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
-import { AMENITIES, type AmenityCode } from '@/lib/preferences';
+import { AMENITIES, type AmenityCode, type Preferences } from '@/lib/preferences';
 import { t } from '@/lib/i18n';
 import { saveApartment } from '@/lib/saved';
 import { cn } from '@/lib/utils';
@@ -51,6 +51,7 @@ export default function Analyze() {
     apartment: Apartment;
     locationLabel: string;
     analysis: AnalyzeResponse;
+    preferences: Preferences;
     preferencesRevision: number | null;
     saved: boolean;
   } | null>(null);
@@ -109,6 +110,7 @@ export default function Analyze() {
         apartment: result.value,
         locationLabel: form!.location!.label,
         analysis,
+        preferences,
         preferencesRevision,
         saved: false,
       });
@@ -138,10 +140,13 @@ export default function Analyze() {
     return (
       // The keys keep the form and the result from sharing a scroll position.
       <ScrollView key="result" className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
-        <Text variant="h1" className="font-display text-3xl">
-          {t('common.analysis')}
-        </Text>
-        <AnalysisView apartment={shown.apartment} analysis={shown.analysis} />
+        <View className="gap-1">
+          <Text variant="h1" className="font-display text-3xl">
+            {t('common.analysis')}
+          </Text>
+          <Text className="text-muted-foreground">{shown.locationLabel}</Text>
+        </View>
+        <AnalysisView apartment={shown.apartment} analysis={shown.analysis} preferences={shown.preferences} />
         {shown.analysis.explanation && <ModelImportance />}
         <Button onPress={save} disabled={saving || shown.saved}>
           <Text>{shown.saved ? t('analyze.saved') : t('analyze.save')}</Text>
@@ -268,7 +273,7 @@ export default function Analyze() {
                     aria-label={t('analyze.choice', { label: t(`amenity.${code}`), choice: choice.label })}
                     onPress={() => setAmenity(code, choice.value)}
                     className={cn(
-                      'min-h-11 justify-center rounded-md border border-border bg-card px-3 py-2',
+                      'min-h-11 justify-center rounded-md border border-input bg-card px-3 py-2',
                       selected && 'border-primary bg-accent',
                     )}>
                     <Text className="text-sm">{choice.label}</Text>

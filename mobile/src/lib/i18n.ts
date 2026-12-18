@@ -20,7 +20,10 @@ export const en = {
   'common.required': 'Required',
   'common.perMonth': '{value} / mo',
   'common.outOf10': '{value} / 10',
+  'common.basedOn': 'Based on {n} of {total} components',
   'common.minutes': '{n} min',
+  'common.hours': '{h} h',
+  'common.hoursMinutes': '{h} h {n} min',
   'common.excludingUtilities': 'Excluding utilities and deposit.',
   'common.outdated': 'Outdated: your preferences changed since this Analysis.',
   'common.analyzeApartment': 'Analyze an apartment',
@@ -77,7 +80,7 @@ export const en = {
   'home.intro': 'See whether an asking rent is in line with the estimate, and how well the apartment fits you.',
   'home.yourPreferences': 'Your preferences',
   'home.budget': 'Budget',
-  'home.budgetValue': '€{n}/month',
+  'home.budgetValue': '{value}/month',
   'home.recent': 'Recently saved',
   'home.seeAll': 'See all',
   'home.setPreferences': 'Set preferences',
@@ -96,6 +99,9 @@ export const en = {
   'compare.score': 'Score',
   'compare.toDestination': '{mode} to destination',
   'compare.withinKm': '{n} within 1 km',
+  'compare.askingVsEstimate': 'Asking vs estimate',
+  'compare.better': '{value}, better value',
+  'compare.legend': '▲ marks the better value. Rows with no data for either apartment are hidden.',
   'compare.note': 'Rents exclude utilities and deposit. Services counted within 1 km.',
 
   'apartment.deleteTitle': 'Delete apartment?',
@@ -168,11 +174,17 @@ export const en = {
   'view.whyEstimate': 'Why this estimate',
   'view.whyBody':
     "How each factor moved this apartment's estimated rent. This is not the suitability score.",
-  'view.typicalRent': 'Typical rent for this size in this city',
+  'view.startingPoint': 'Starting point: {size} m² at the average rent per m² in this city',
+  'view.sizeEffect': 'Size (changes the rent per m²)',
   'view.noScoreComputed': 'No suitability score could be computed.',
+  'view.fit.good': 'Good fit for your preferences',
+  'view.fit.partial': 'Partial fit for your preferences',
+  'view.fit.poor': 'Poor fit for your preferences',
+  'view.unknownAmenities': 'Not known: {list}',
   'view.weight': 'weight {n}%',
   'view.locationSection': 'Location and nearby services',
   'view.travel': 'Travel to your destination',
+  'view.otherCity': 'Your destination is in another city: {city}.',
   'view.nearby': 'Nearby services',
   'view.noneWithinKm': 'None within 1 km',
   'view.nearest': 'Nearest: {value}',
@@ -181,6 +193,10 @@ export const en = {
   'view.model': ' · Model {version}',
   'view.outsideCoverage': 'Roomzy only estimates rent in Maribor and Ljubljana.',
   'view.estimateUnavailable': 'The estimate is temporarily unavailable.',
+  'view.range.above': 'Above the likely range',
+  'view.range.within': 'Within the likely range',
+  'view.range.below': 'Below the likely range',
+  'view.smallFlat': 'Estimates for apartments under {n} m² are less precise.',
   'view.rentMatches': 'Asking rent matches the estimate',
   'view.rentAbove': 'Asking rent is {value} above estimate',
   'view.rentBelow': 'Asking rent is {value} below estimate',
@@ -188,7 +204,7 @@ export const en = {
   'importance.title': 'Across all apartments',
   'importance.body':
     'Model-wide, not about this apartment: the estimate relies most on {list}.',
-  'importance.error': 'Typical error: ±€{n} / month',
+  'importance.error': 'Typical error: ±{value} / month',
 };
 
 export type Key = keyof typeof en;
@@ -212,7 +228,10 @@ export const sl: Record<Key, string> = {
   'common.required': 'Obvezno',
   'common.perMonth': '{value} / mes.',
   'common.outOf10': '{value} / 10',
+  'common.basedOn': 'Na podlagi {n} od {total} delov ocene',
   'common.minutes': '{n} min',
+  'common.hours': '{h} h',
+  'common.hoursMinutes': '{h} h {n} min',
   'common.excludingUtilities': 'Brez obratovalnih stroškov in varščine.',
   'common.outdated': 'Zastarelo: tvoje preference so se spremenile od te analize.',
   'common.analyzeApartment': 'Analiziraj stanovanje',
@@ -270,7 +289,7 @@ export const sl: Record<Key, string> = {
   'home.intro': 'Preveri, ali se oglaševana najemnina ujema z oceno in kako dobro ti stanovanje ustreza.',
   'home.yourPreferences': 'Tvoje preference',
   'home.budget': 'Proračun',
-  'home.budgetValue': '€{n}/mesec',
+  'home.budgetValue': '{value}/mesec',
   'home.recent': 'Nazadnje shranjeno',
   'home.seeAll': 'Prikaži vse',
   'home.setPreferences': 'Nastavi preference',
@@ -289,6 +308,9 @@ export const sl: Record<Key, string> = {
   'compare.score': 'Ocena',
   'compare.toDestination': '{mode} do cilja',
   'compare.withinKm': '{n} v radiju 1 km',
+  'compare.askingVsEstimate': 'Oglaševana glede na oceno',
+  'compare.better': '{value}, boljša vrednost',
+  'compare.legend': '▲ označuje boljšo vrednost. Vrstice brez podatkov za obe stanovanji so skrite.',
   'compare.note':
     'Najemnine ne vključujejo obratovalnih stroškov in varščine. Storitve so preštete v radiju 1 km.',
 
@@ -364,11 +386,17 @@ export const sl: Record<Key, string> = {
   'view.whyEstimate': 'Zakaj ta ocena',
   'view.whyBody':
     'Kako je posamezen dejavnik vplival na ocenjeno najemnino tega stanovanja. To ni ocena primernosti.',
-  'view.typicalRent': 'Tipična najemnina za to velikost v tem mestu',
+  'view.startingPoint': 'Izhodišče: {size} m² po povprečni najemnini na m² v tem mestu',
+  'view.sizeEffect': 'Velikost (spremeni najemnino na m²)',
   'view.noScoreComputed': 'Ocene primernosti ni bilo mogoče izračunati.',
+  'view.fit.good': 'Dobro ustreza tvojim preferencam',
+  'view.fit.partial': 'Delno ustreza tvojim preferencam',
+  'view.fit.poor': 'Slabo ustreza tvojim preferencam',
+  'view.unknownAmenities': 'Ni znano: {list}',
   'view.weight': 'utež {n} %',
   'view.locationSection': 'Lokacija in storitve v bližini',
   'view.travel': 'Pot do tvojega cilja',
+  'view.otherCity': 'Tvoj cilj je v drugem mestu: {city}.',
   'view.nearby': 'Storitve v bližini',
   'view.noneWithinKm': 'Nič v radiju 1 km',
   'view.nearest': 'Najbližje: {value}',
@@ -377,6 +405,10 @@ export const sl: Record<Key, string> = {
   'view.model': ' · Model {version}',
   'view.outsideCoverage': 'Roomzy ocenjuje najemnino samo v Mariboru in Ljubljani.',
   'view.estimateUnavailable': 'Ocena je začasno nedostopna.',
+  'view.range.above': 'Nad verjetnim razponom',
+  'view.range.within': 'V verjetnem razponu',
+  'view.range.below': 'Pod verjetnim razponom',
+  'view.smallFlat': 'Ocene za stanovanja, manjša od {n} m², so manj natančne.',
   'view.rentMatches': 'Oglaševana najemnina ustreza oceni',
   'view.rentAbove': 'Oglaševana najemnina je {value} nad oceno',
   'view.rentBelow': 'Oglaševana najemnina je {value} pod oceno',
@@ -384,13 +416,41 @@ export const sl: Record<Key, string> = {
   'importance.title': 'Pri vseh stanovanjih',
   'importance.body':
     'Velja za celoten model, ne za to stanovanje: ocena se najbolj opira na {list}.',
-  'importance.error': 'Tipična napaka: ±€{n} / mesec',
+  'importance.error': 'Tipična napaka: ±{value} / mesec',
 };
 
 // Read once at startup. Hermes ships Intl.
 const locale = Intl.DateTimeFormat().resolvedOptions().locale;
-const dictionary: Record<Key, string> = locale.toLowerCase().startsWith('sl') ? sl : en;
+const slovenian = locale.toLowerCase().startsWith('sl');
+const dictionary: Record<Key, string> = slovenian ? sl : en;
 
 export function t(key: Key, params?: Record<string, string | number>): string {
   return dictionary[key].replace(/\{(\w+)\}/g, (_, name: string) => String(params?.[name] ?? `{${name}}`));
+}
+
+/** In the app language: 3.6 in English, 3,6 in Slovenian. */
+export function decimal(value: number, digits?: number): string {
+  const text = digits === undefined ? String(value) : value.toFixed(digits);
+  return slovenian ? text.replace('.', ',') : text;
+}
+
+/** Whole euros in the app language: €440 in English, 440 € in Slovenian. */
+export function euros(cents: number): string {
+  const whole = Math.round(Math.abs(cents) / 100);
+  const sign = cents < 0 && whole > 0 ? '−' : '';
+  return slovenian ? `${sign}${whole}\u00a0€` : `${sign}€${whole}`;
+}
+
+/** With a plus when positive, e.g. +€20. */
+export function signedEuros(cents: number): string {
+  return Math.round(cents / 100) > 0 ? `+${euros(cents)}` : euros(cents);
+}
+
+/** Minutes, or hours and minutes from one hour on. */
+export function duration(minutes: number): string {
+  const total = Math.round(minutes);
+  const h = Math.floor(total / 60);
+  const n = total % 60;
+  if (h === 0) return t('common.minutes', { n });
+  return n === 0 ? t('common.hours', { h }) : t('common.hoursMinutes', { h, n });
 }

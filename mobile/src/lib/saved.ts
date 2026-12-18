@@ -26,6 +26,9 @@ export type SavedItem = {
   askingRentCents: number | null;
   estimatedRentCents: number | null;
   suitabilityScore: number | null;
+  /** Components with a value, out of all of them. */
+  scoredComponents: number;
+  totalComponents: number;
   outdated: boolean;
 };
 
@@ -168,9 +171,13 @@ export async function listSaved(db: SQLiteDatabase): Promise<SavedItem[]> {
     estimated_rent_cents: number | null;
     suitability_score: number | null;
     preferences_revision: number | null;
+    scored: number;
+    total: number;
   }>(
     `SELECT a.id, a.location_label, a.size_m2, a.rooms, a.asking_rent_cents, n.estimated_rent_cents,
-       n.suitability_score, n.preferences_revision
+       n.suitability_score, n.preferences_revision,
+       (SELECT COUNT(value) FROM score_component WHERE analysis_id = n.id) AS scored,
+       (SELECT COUNT(*) FROM score_component WHERE analysis_id = n.id) AS total
      FROM apartment a JOIN analysis n ON n.apartment_id = a.id
      ORDER BY a.id DESC`,
   );
@@ -182,6 +189,8 @@ export async function listSaved(db: SQLiteDatabase): Promise<SavedItem[]> {
     askingRentCents: r.asking_rent_cents,
     estimatedRentCents: r.estimated_rent_cents,
     suitabilityScore: r.suitability_score,
+    scoredComponents: r.scored,
+    totalComponents: r.total,
     outdated: r.preferences_revision !== current,
   }));
 }

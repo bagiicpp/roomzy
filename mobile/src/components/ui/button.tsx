@@ -24,9 +24,9 @@ const buttonVariants = cva(
           })
         ),
         outline: cn(
-          'border-border bg-background active:bg-accent dark:bg-input/30 dark:border-input dark:active:bg-input/50 border shadow-sm shadow-black/5',
+          'border-input bg-background active:bg-accent dark:bg-input/10 dark:active:bg-input/20 border shadow-sm shadow-black/5',
           Platform.select({
-            web: 'hover:bg-accent dark:hover:bg-input/50',
+            web: 'hover:bg-accent dark:hover:bg-input/20',
           })
         ),
         secondary: cn(

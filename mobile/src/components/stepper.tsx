@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
-import { t } from '@/lib/i18n';
+import { decimal, t } from '@/lib/i18n';
 import { Minus, Plus } from 'lucide-react-native';
 
 type StepperProps = {
@@ -21,6 +21,7 @@ type StepperProps = {
 export function Stepper({ label, value, min, max, step = 1, optional, onChange }: StepperProps) {
   const down = () => onChange(value! > min ? value! - step : null);
   const up = () => onChange(value === null ? min : Math.min(value + step, max));
+  const shown = value === null ? t('common.notSet') : decimal(value);
   return (
     <View className="gap-2">
       <Label>{label}</Label>
@@ -33,8 +34,8 @@ export function Stepper({ label, value, min, max, step = 1, optional, onChange }
           onPress={down}>
           <Icon as={Minus} />
         </Button>
-        <Text className="min-w-16 text-center" aria-label={t('stepper.value', { label, value: value ?? t('common.notSet') })}>
-          {value ?? t('common.notSet')}
+        <Text className="min-w-16 text-center" aria-label={t('stepper.value', { label, value: shown })}>
+          {shown}
         </Text>
         <Button
           variant="outline"

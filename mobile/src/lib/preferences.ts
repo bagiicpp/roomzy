@@ -1,5 +1,5 @@
 import type { ScoreComponentName } from './api';
-import { t } from './i18n';
+import { decimal, t } from './i18n';
 import type { Destination } from './destinations';
 
 // Placeholder list until the dataset is chosen (ER-MODEL open points).
@@ -44,7 +44,7 @@ export const MAX_SIZE_M2 = 500;
 export function toForm(p: Preferences): PreferencesForm {
   return {
     budget: p.budgetCents === null ? '' : String(p.budgetCents / 100),
-    targetSize: p.targetSizeM2 === null ? '' : String(p.targetSizeM2),
+    targetSize: p.targetSizeM2 === null ? '' : decimal(p.targetSizeM2),
     destination: p.destination,
     amenities: p.amenities,
     weights: p.weights,

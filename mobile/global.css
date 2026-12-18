@@ -3,7 +3,8 @@
 @tailwind utilities;
 
 /* Light: documentation/design/foundations.png. Dark: derived from the same hues
-   (not in the design yet), every text pair checked at WCAG AA contrast. */
+   (not in the design yet), every text pair checked at WCAG AA contrast.
+   --input is the border of controls: at least 3 to 1 on background and card. */
 @layer base {
   :root {
     --background: 43 28% 95.1%;
@@ -23,8 +24,18 @@
     --destructive: 4 76.5% 40%;
     --destructive-foreground: 0 0% 100%;
     --border: 42 18.8% 86.5%;
-    --input: 42 18.8% 86.5%;
+    --input: 40 7.1% 50.6%;
     --ring: 16 58.6% 44.5%;
+    /* success and warning are darker than in the design: there they miss AA on their soft background. */
+    --success: 152 44.4% 30%;
+    --success-soft: 145 33.3% 90%;
+    --warning: 35 82.2% 30.8%;
+    --warning-soft: 42 66.7% 89.4%;
+    --info: 220 50% 41.6%;
+    --info-soft: 221 48.7% 92.4%;
+    --ink: 196 19.5% 15.1%;
+    --ink-foreground: 43 28% 95.1%;
+    --ink-accent: 19 55.6% 91.2%;
   }
 
   .dark:root {
@@ -45,7 +56,16 @@
     --destructive: 7 72.2% 60%;
     --destructive-foreground: 223 13.7% 10%;
     --border: 30 10.2% 19.2%;
-    --input: 30 10.2% 19.2%;
+    --input: 34 8.4% 50.8%;
     --ring: 16 58.4% 55.7%;
+    --success: 150 38.5% 59.2%;
+    --success-soft: 150 29.3% 16.1%;
+    --warning: 37 71% 58%;
+    --warning-soft: 38 52.6% 14.9%;
+    --info: 219 65.9% 73.5%;
+    --info-soft: 222 37.4% 19.4%;
+    --ink: 196 19.5% 15.1%;
+    --ink-foreground: 43 28% 95.1%;
+    --ink-accent: 19 55.6% 91.2%;
   }
 }

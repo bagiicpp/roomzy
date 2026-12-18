@@ -11,6 +11,7 @@ import { Waiting } from '@/components/waiting';
 import { analyze, failureOf, type Failure } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
 import { t } from '@/lib/i18n';
+import type { Preferences } from '@/lib/preferences';
 import { deleteApartment, loadSaved, replaceAnalysis, type SavedApartment } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 
@@ -19,13 +20,17 @@ export default function Apartment() {
   const router = useRouter();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const [saved, setSaved] = useState<SavedApartment | null>(null);
+  const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState<Failure | null>(null);
 
   // Reload on focus: preferences may have changed since this screen was last shown.
   useFocusEffect(
     useCallback(() => {
-      loadSaved(db, id).then(setSaved);
+      Promise.all([loadSaved(db, id), getPreferences(db)]).then(([s, p]) => {
+        setSaved(s);
+        setPreferences(p);
+      });
     }, [db, id]),
   );
 
@@ -93,7 +98,12 @@ export default function Apartment() {
           {reanalyzeControls}
         </View>
       )}
-      <AnalysisView apartment={saved.apartment} analysis={saved.analysis} />
+      {/* An outdated Analysis was made with other preferences, which are not stored. */}
+      <AnalysisView
+        apartment={saved.apartment}
+        analysis={saved.analysis}
+        preferences={saved.outdated ? null : preferences}
+      />
       {saved.analysis.explanation && <ModelImportance />}
       {!saved.outdated && !incomplete && reanalyzeControls}
       <Button variant="outline" onPress={confirmDelete}>
