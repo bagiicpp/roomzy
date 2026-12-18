@@ -20,6 +20,9 @@ import { migrate } from '@/lib/database';
 import { t } from '@/lib/i18n';
 import { NAV_THEME } from '@/lib/theme';
 
+/** The paint under the header shows through. */
+const PAINTED_HEADER = { headerTransparent: true, headerStyle: { backgroundColor: 'transparent' } };
+
 export default function RootLayout() {
   const { colorScheme = 'light' } = useColorScheme();
   const [fontsLoaded] = useFonts({
@@ -48,11 +51,11 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="preferences" options={{ title: t('screen.preferences') }} />
           <Stack.Screen name="compare" options={{ title: t('screen.compare') }} />
-          <Stack.Screen name="result" options={{ title: t('common.analysis'), headerTransparent: true }} />
+          <Stack.Screen name="result" options={{ title: t('common.analysis'), ...PAINTED_HEADER }} />
           {/* Fades, because the tapped card itself grows into the screen. */}
           <Stack.Screen
             name="apartment/[id]"
-            options={{ title: t('screen.apartment'), headerTransparent: true, animation: 'fade' }}
+            options={{ title: t('screen.apartment'), ...PAINTED_HEADER, animation: 'fade' }}
           />
         </Stack>
         <PortalHost />
