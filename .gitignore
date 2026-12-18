@@ -19,3 +19,8 @@ artifacts/*
 !artifacts/.gitkeep
 .DS_Store
 settings.local.json
+
+# Impeccable design skill, installed per person
+.impeccable/
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
