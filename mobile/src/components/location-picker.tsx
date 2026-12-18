@@ -108,8 +108,8 @@ export function LocationPicker({ value, onChange, error }: Props) {
           role="button"
           aria-label={t('location.use', { label: r.label })}
           onPress={() => pick(r)}
-          className="min-h-11 justify-center rounded-md border border-input bg-card px-3 py-2 active:bg-accent">
-          <Text className="text-sm">{r.label}</Text>
+          className="min-h-12 justify-center rounded-md border border-input px-4 py-2 active:bg-accent">
+          <Text className="leading-5">{r.label}</Text>
         </Pressable>
       ))}
       {error && <Text className="text-sm text-destructive">{error}</Text>}
@@ -118,7 +118,7 @@ export function LocationPicker({ value, onChange, error }: Props) {
         <>
           <MapView
             ref={map}
-            style={{ height: 240, borderRadius: 8 }}
+            style={{ height: 240, borderRadius: 14, overflow: 'hidden' }}
             // A finger on the map scrolls the form; the map recentres on the pin instead of panning.
             scrollEnabled={false}
             userInterfaceStyle={colorScheme}
@@ -138,7 +138,7 @@ export function LocationPicker({ value, onChange, error }: Props) {
               {t('location.city', { city })}
             </Text>
           ) : (
-            <View className="rounded-md border border-border bg-accent p-3" aria-live="polite">
+            <View className="rounded-md bg-accent p-3" aria-live="polite">
               <Text className="text-sm">
                 {t('location.outside')}
               </Text>

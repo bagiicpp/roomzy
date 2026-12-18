@@ -40,7 +40,11 @@ export default function RootLayout() {
     <SQLiteProvider databaseName="roomzy.db" onInit={migrate}>
       <ThemeProvider value={NAV_THEME[colorScheme]}>
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-        <Stack>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: NAV_THEME[colorScheme].colors.background },
+            headerShadowVisible: false,
+          }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="preferences" options={{ title: t('screen.preferences') }} />
           <Stack.Screen name="compare" options={{ title: t('screen.compare') }} />

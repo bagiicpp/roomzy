@@ -1,19 +1,26 @@
-import { Link, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import { Check, Triangle } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EmptyState } from '@/components/empty-state';
+import { PressScale } from '@/components/press-scale';
+import { Footer } from '@/components/screen';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import type { Apartment, ScoreComponentName, ServiceCategory, TravelMode } from '@/lib/api';
 import { decimal, duration, euros, signedEuros, t } from '@/lib/i18n';
+import { usePaint, type Paint } from '@/lib/paint';
 import { AMENITIES, type AmenityCode } from '@/lib/preferences';
 import { listSaved, loadSaved, type SavedApartment, type SavedItem } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 import { betterIndex, partialBasis } from '@/lib/verdict';
 
-// Same labels as analysis-view.tsx.
+// Same labels as score-boards.tsx and analysis-view.tsx.
 const COMPONENT_LABELS: Record<ScoreComponentName, string> = {
   affordability: t('component.affordability'),
   size: t('component.size'),
@@ -144,20 +151,34 @@ function buildRows(pair: Pair): { title: string; rows: Row[] }[] {
     .filter((section) => section.rows.length > 0);
 }
 
-function RowView({ label, cells, better }: Row) {
+function Mark() {
+  return <Icon as={Triangle} size={12} fill="currentColor" />;
+}
+
+function RowView({ row: { label, cells, better }, paints }: { row: Row; paints: string[] }) {
   const best = better && betterIndex([cells[0].value, cells[1].value], better);
   return (
     // The label has its own line, so long Slovenian words fit at large text sizes.
-    <View className="gap-1 border-t border-border pt-2">
+    <View className="gap-1 border-t border-border pt-3">
       <Text variant="muted">{label}</Text>
       <View className="flex-row gap-4">
         {cells.map((c, i) => (
-          <View key={i} className="flex-1">
-            <Text
-              className={cn(i === best && 'font-sans-semibold text-success')}
-              aria-label={i === best ? t('compare.better', { value: c.text }) : undefined}>
-              {i === best ? `${c.text} ▲` : c.text}
-            </Text>
+          <View key={i} className="flex-1 gap-1.5">
+            <View
+              accessible
+              className="flex-row flex-wrap items-center gap-x-2"
+              aria-label={i === best ? t('compare.better', { value: c.text }) : c.text}>
+              <Text className={cn('leading-6', i === best && 'font-display')}>{c.text}</Text>
+              {i === best && <Mark />}
+            </View>
+            {better === 'higher' && c.value != null && (
+              <View className="h-2.5 overflow-hidden rounded-full bg-accent">
+                <View
+                  className="h-2.5 rounded-full"
+                  style={{ width: `${c.value * 10}%`, backgroundColor: paints[i] }}
+                />
+              </View>
+            )}
             {c.note && <Text variant="muted">{c.note}</Text>}
           </View>
         ))}
@@ -166,15 +187,47 @@ function RowView({ label, cells, better }: Row) {
   );
 }
 
+/** A picked apartment above its column. */
+function ColumnHead({ apartment, paint, outlined }: { apartment: SavedApartment; paint: Paint; outlined: boolean }) {
+  const { score } = apartment.analysis.suitability;
+  const color = outlined ? undefined : { color: paint.on };
+  return (
+    <View
+      className="flex-1 justify-between gap-1 rounded-xl bg-card p-3"
+      style={outlined ? { borderWidth: 4, borderColor: paint.color } : { backgroundColor: paint.color }}>
+      <Text className="text-sm font-sans-semibold leading-5" style={color} numberOfLines={3}>
+        {apartment.locationLabel}
+      </Text>
+      <View>
+        {score != null && (
+          <Text className="font-display text-4xl" style={color} maxFontSizeMultiplier={1.2}>
+            {decimal(score, 1)}
+          </Text>
+        )}
+        {apartment.outdated && (
+          <Text className="text-sm font-sans-semibold" style={color}>
+            {t('saved.outdated')}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
 export default function Compare() {
   const db = useSQLiteContext();
-  const [items, setItems] = useState<SavedItem[]>([]);
+  const insets = useSafeAreaInsets();
+  const [items, setItems] = useState<SavedItem[] | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [pair, setPair] = useState<Pair | null>(null);
 
   useFocusEffect(
     useCallback(() => {
-      listSaved(db).then(setItems);
+      listSaved(db).then((list) => {
+        setItems(list);
+        // With only two there is nothing to pick.
+        if (list.length === 2) setSelected(list.map((item) => item.id));
+      });
     }, [db]),
   );
 
@@ -184,72 +237,105 @@ export default function Compare() {
     Promise.all(selected.map((id) => loadSaved(db, id))).then(([a, b]) => setPair(a && b ? [a, b] : null));
   }, [db, selected, items]);
 
+  if (items === null) return null;
+
   const toggle = (id: number) =>
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length < 2 ? [...s, id] : s));
 
-  const shown = selected.length === 2 ? pair : null;
+  if (selected.length === 2 && pair) {
+    return (
+      <View className="flex-1 bg-background">
+        <Comparison ids={selected} pair={pair} />
+        {items.length > 2 && (
+          <Footer inset={insets.bottom}>
+            <Button
+              size="lg"
+              variant="outline"
+              onPress={() => {
+                setSelected([]);
+                setPair(null);
+              }}>
+              <Text>{t('compare.change')}</Text>
+            </Button>
+          </Footer>
+        )}
+      </View>
+    );
+  }
 
   return (
-    // The apartment names (child 1) stay in view while the rows scroll.
-    <ScrollView
-      className="flex-1 bg-background"
-      contentContainerClassName="gap-4 p-6"
-      stickyHeaderIndices={shown ? [1] : undefined}>
-      <View className="gap-4">
-        <Text className="font-display text-3xl" role="heading">{t('compare.title')}</Text>
-        {items.length < 2 ? (
-          <>
-            <Text variant="muted">{t('compare.needTwo', { n: items.length })}</Text>
-            <Link href="/analyze" asChild>
-              <Button>
-                <Text>{t('common.analyzeApartment')}</Text>
-              </Button>
-            </Link>
-          </>
-        ) : (
-          <Text variant="muted">{t('compare.pick')}</Text>
-        )}
-        {items.map((item) => (
-          <Pressable
-            key={item.id}
-            onPress={() => toggle(item.id)}
-            className="flex-row items-center gap-3 rounded-xl border border-border bg-card p-4">
-            <Checkbox
-              checked={selected.includes(item.id)}
-              onCheckedChange={() => toggle(item.id)}
-              disabled={selected.length === 2 && !selected.includes(item.id)}
-            />
-            <Text className="flex-1">{item.locationLabel}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {shown && (
-        // Same horizontal padding and border as the cards, so names line up with their values.
-        <View className="flex-row gap-4 border-x border-background bg-background px-4 py-2">
-          {shown.map((s, i) => (
-            <View key={selected[i]} className="flex-1 gap-1">
-              <Text className="font-sans-semibold" numberOfLines={3}>
-                {s.locationLabel}
-              </Text>
-              {s.outdated && <Text className="text-sm text-destructive">{t('saved.outdated')}</Text>}
-            </View>
-          ))}
-        </View>
+    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-3 px-4 pb-8 pt-2">
+      {items.length < 2 ? (
+        <EmptyState body={t('compare.needTwo', { n: items.length })} />
+      ) : (
+        <Text className="px-1 pb-1 leading-6 text-muted-foreground">{t('compare.pick')}</Text>
       )}
-      {shown && (
-        <View className="gap-4">
-          {buildRows(shown).map((section) => (
-            <View key={section.title} className="gap-2 rounded-xl border border-border bg-card p-4">
-              <Text variant="h4">{section.title}</Text>
-              {section.rows.map((r) => (
-                <RowView key={r.label} {...r} />
-              ))}
-            </View>
-          ))}
-          <Text variant="muted">{t('compare.legend')}</Text>
+      {items.length > 1 &&
+        items.map((item) => (
+          <PickCard key={item.id} item={item} picked={selected.includes(item.id)} onPress={() => toggle(item.id)} />
+        ))}
+    </ScrollView>
+  );
+}
+
+function PickCard({ item, picked, onPress }: { item: SavedItem; picked: boolean; onPress: () => void }) {
+  const { own } = usePaint(item.id);
+  return (
+    <PressScale role="checkbox" aria-checked={picked} aria-label={item.locationLabel} onPress={onPress}>
+      <View className="min-h-16 flex-row items-center gap-4 rounded-xl p-4" style={{ backgroundColor: own.color }}>
+        <View
+          className="size-7 items-center justify-center rounded-full border-2"
+          style={{ borderColor: own.on, backgroundColor: picked ? own.on : 'transparent' }}>
+          {picked && (
+            <Animated.View entering={ZoomIn.springify()}>
+              <Icon as={Check} size={16} strokeWidth={3.5} color={own.color} />
+            </Animated.View>
+          )}
+        </View>
+        <Text className="flex-1 font-sans-semibold leading-5" style={{ color: own.on }}>
+          {item.locationLabel}
+        </Text>
+        {item.suitabilityScore != null && (
+          <Text className="font-display text-2xl" style={{ color: own.on }} maxFontSizeMultiplier={1.3}>
+            {decimal(item.suitabilityScore, 1)}
+          </Text>
+        )}
+      </View>
+    </PressScale>
+  );
+}
+
+function Comparison({ ids, pair }: { ids: number[]; pair: Pair }) {
+  const left = usePaint(ids[0]).own;
+  const right = usePaint(ids[1]).own;
+  const samePaint = left.color === right.color;
+  return (
+    // The apartments (child 0) stay in view while the rows scroll.
+    <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8" stickyHeaderIndices={[0]}>
+      <View className="flex-row gap-3 bg-background pb-3 pt-2">
+        <ColumnHead apartment={pair[0]} paint={left} outlined={false} />
+        {/* Two apartments can share a paint; then the second is outlined. */}
+        <ColumnHead apartment={pair[1]} paint={right} outlined={samePaint} />
+      </View>
+      <Animated.View entering={FadeInDown.springify()} style={{ gap: 12 }}>
+        {buildRows(pair).map((section) => (
+          <View key={section.title} className="gap-3 rounded-xl bg-card p-4">
+            <Text variant="h4">{section.title}</Text>
+            {section.rows.map((r) => (
+              <RowView key={r.label} row={r} paints={[left.color, right.color]} />
+            ))}
+          </View>
+        ))}
+        <View className="gap-1 px-1 pt-1">
+          <View className="flex-row items-center gap-2">
+            <Mark />
+            <Text variant="muted" className="flex-1">
+              {t('compare.legend')}
+            </Text>
+          </View>
           <Text variant="muted">{t('compare.note')}</Text>
         </View>
-      )}
+      </Animated.View>
     </ScrollView>
   );
 }

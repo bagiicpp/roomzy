@@ -1,11 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useRef, type ComponentRef } from 'react';
-import { Pressable, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { View } from 'react-native';
 
+import { PressScale } from '@/components/press-scale';
 import { Text } from '@/components/ui/text';
 import { decimal, euros, t } from '@/lib/i18n';
-import { PRESS } from '@/lib/motion';
 import { usePaint } from '@/lib/paint';
 import { setOrigin } from '@/lib/result';
 import type { SavedItem } from '@/lib/saved';
@@ -15,8 +14,6 @@ export function ApartmentCard({ item }: { item: SavedItem }) {
   const router = useRouter();
   const { own } = usePaint(item.id);
   const box = useRef<ComponentRef<typeof View>>(null);
-  const scale = useSharedValue(1);
-  const pressed = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   const color = { color: own.on };
 
   function open() {
@@ -27,15 +24,8 @@ export function ApartmentCard({ item }: { item: SavedItem }) {
   }
 
   return (
-    <Animated.View style={pressed}>
-      <Pressable
-        ref={box}
-        role="link"
-        onPress={open}
-        onPressIn={() => scale.set(withSpring(0.97, PRESS))}
-        onPressOut={() => scale.set(withSpring(1, PRESS))}
-        className="flex-row items-center gap-4 rounded-xl p-4"
-        style={{ backgroundColor: own.color }}>
+    <PressScale role="link" onPress={open}>
+      <View ref={box} className="flex-row items-center gap-4 rounded-xl p-4" style={{ backgroundColor: own.color }}>
         <View className="flex-1 gap-1">
           <Text className="text-lg font-sans-semibold leading-6" style={color}>
             {item.locationLabel}
@@ -73,7 +63,7 @@ export function ApartmentCard({ item }: { item: SavedItem }) {
             {decimal(item.suitabilityScore, 1)}
           </Text>
         )}
-      </Pressable>
-    </Animated.View>
+      </View>
+    </PressScale>
   );
 }

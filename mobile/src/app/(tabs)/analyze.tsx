@@ -1,12 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
+import { Choice } from '@/components/choice';
 import { LocationPicker } from '@/components/location-picker';
+import { Footer, Group, Screen } from '@/components/screen';
+import { Segmented } from '@/components/segmented';
 import { Stepper } from '@/components/stepper';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
@@ -25,7 +27,6 @@ import { AMENITIES, type AmenityCode } from '@/lib/preferences';
 import { t } from '@/lib/i18n';
 import { setNewResult } from '@/lib/result';
 import { nextApartmentId } from '@/lib/saved';
-import { cn } from '@/lib/utils';
 
 // balcony and lift are model inputs: asked with "not sure", under "more details".
 const DETAIL_CODES: AmenityCode[] = ['balcony', 'lift'];
@@ -52,7 +53,7 @@ function AnalyzeForm() {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState<Failure | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const tops = useRef<Partial<Record<keyof ApartmentErrors | 'details', number>>>({});
+  const tops = useRef<Partial<Record<keyof ApartmentErrors | 'basics' | 'details', number>>>({});
 
   useEffect(() => {
     loadDraft().then(setForm);
@@ -77,8 +78,9 @@ function AnalyzeForm() {
     if (!result.ok) {
       setErrors(result.errors);
       const first = ERROR_ORDER.find((name) => result.errors[name])!;
-      // floor and yearBuilt are measured inside the details section.
-      const offset = first === 'floor' || first === 'yearBuilt' ? (tops.current.details ?? 0) : 0;
+      // These fields are measured inside their group.
+      const group = first === 'location' ? null : first === 'askingRent' || first === 'sizeM2' ? 'basics' : 'details';
+      const offset = group ? (tops.current[group] ?? 0) : 0;
       scroll.current?.scrollTo({ y: Math.max(0, offset + (tops.current[first] ?? 0) - 16) });
       return;
     }
@@ -108,159 +110,158 @@ function AnalyzeForm() {
   }
 
   return (
-    <ScrollView
-      ref={scroll}
-      className="flex-1 bg-background"
-      contentContainerClassName="gap-6 p-6"
-      keyboardShouldPersistTaps="handled">
-      <Text variant="h1" className="font-display text-3xl">
-        {t('common.analyzeApartment')}
-      </Text>
+    <Screen>
+      <ScrollView
+        ref={scroll}
+        className="flex-1"
+        contentContainerClassName="gap-4 px-4 pb-8 pt-4"
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled">
+        <Text variant="h1" className="px-1 pb-1">
+          {t('common.analyzeApartment')}
+        </Text>
 
-      <View onLayout={(e) => (tops.current.location = e.nativeEvent.layout.y)}>
-        <LocationPicker
-          key={formKey}
-          value={form.location}
-          onChange={(location) => update({ location })}
-          error={errors.location}
-        />
-      </View>
-
-      <View className="gap-2" onLayout={(e) => (tops.current.askingRent = e.nativeEvent.layout.y)}>
-        <Label nativeID="rent">{t('analyze.askingRentLabel')}</Label>
-        <Input
-          aria-labelledby="rent"
-          keyboardType="number-pad"
-          placeholder={t('common.required')}
-          value={form.askingRent}
-          onChangeText={(askingRent) => update({ askingRent })}
-        />
-        <Text variant="muted">{t('common.excludingUtilities')}</Text>
-        {errors.askingRent && <Text className="text-sm text-destructive">{errors.askingRent}</Text>}
-      </View>
-
-      <View className="gap-2" onLayout={(e) => (tops.current.sizeM2 = e.nativeEvent.layout.y)}>
-        <Label nativeID="size">{t('analyze.sizeLabel')}</Label>
-        <Input
-          aria-labelledby="size"
-          keyboardType="decimal-pad"
-          placeholder={t('common.required')}
-          value={form.sizeM2}
-          onChangeText={(sizeM2) => update({ sizeM2 })}
-        />
-        {errors.sizeM2 && <Text className="text-sm text-destructive">{errors.sizeM2}</Text>}
-      </View>
-
-      <Stepper
-        label={t('common.rooms')}
-        value={form.rooms}
-        min={1}
-        max={10}
-        step={0.5}
-        onChange={(rooms) => update({ rooms: rooms! })}
-      />
-
-      <View className="gap-4" onLayout={(e) => (tops.current.details = e.nativeEvent.layout.y)}>
-        <View className="gap-1">
-          <Text variant="h3">{t('analyze.moreDetails')}</Text>
-          <Text variant="muted">{t('analyze.moreDetailsHint')}</Text>
-        </View>
-        <View className="gap-2" onLayout={(e) => (tops.current.floor = e.nativeEvent.layout.y)}>
-          <Stepper
-            label={t('common.floor')}
-            value={form.floor}
-            min={0}
-            max={50}
-            optional
-            onChange={(floor) => update({ floor })}
-          />
-          {errors.floor && <Text className="text-sm text-destructive">{errors.floor}</Text>}
-        </View>
-        <Stepper
-          label={t('common.buildingFloors')}
-          value={form.buildingFloors}
-          min={1}
-          max={50}
-          optional
-          onChange={(buildingFloors) => update({ buildingFloors })}
-        />
-        <View className="gap-2" onLayout={(e) => (tops.current.yearBuilt = e.nativeEvent.layout.y)}>
-          <Label nativeID="year">{t('common.yearBuilt')}</Label>
-          <Input
-            aria-labelledby="year"
-            keyboardType="number-pad"
-            maxLength={4}
-            placeholder={t('common.notSet')}
-            value={form.yearBuilt}
-            onChangeText={(yearBuilt) => update({ yearBuilt })}
-          />
-          {errors.yearBuilt && <Text className="text-sm text-destructive">{errors.yearBuilt}</Text>}
-        </View>
-        {AMENITIES.filter((a) => DETAIL_CODES.includes(a.code)).map(({ code }) => (
-          <View key={code} role="radiogroup" aria-labelledby={`${code}-label`} className="gap-2">
-            <Label nativeID={`${code}-label`}>{t(`amenity.${code}`)}</Label>
-            <View className="flex-row gap-2">
-              {CHOICES.map((choice) => {
-                const selected = form.amenities[code] === choice.value;
-                return (
-                  <Pressable
-                    key={choice.label}
-                    role="radio"
-                    aria-checked={selected}
-                    aria-label={t('analyze.choice', { label: t(`amenity.${code}`), choice: choice.label })}
-                    onPress={() => setAmenity(code, choice.value)}
-                    className={cn(
-                      'min-h-11 justify-center rounded-md border border-input bg-card px-3 py-2',
-                      selected && 'border-primary bg-accent',
-                    )}>
-                    <Text className="text-sm">{choice.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ))}
-      </View>
-
-      <View className="gap-3">
-        <Label>{t('common.amenities')}</Label>
-        {AMENITIES.filter((a) => !DETAIL_CODES.includes(a.code)).map(({ code }) => (
-          <View key={code} className="min-h-11 flex-row items-center gap-3">
-            <Checkbox
-              aria-labelledby={code}
-              checked={form.amenities[code] === true}
-              onCheckedChange={(checked) => setAmenity(code, checked ? true : undefined)}
+        <View onLayout={(e) => (tops.current.location = e.nativeEvent.layout.y)}>
+          <Group>
+            <LocationPicker
+              key={formKey}
+              value={form.location}
+              onChange={(location) => update({ location })}
+              error={errors.location}
             />
-            <Label nativeID={code} onPress={() => setAmenity(code, form.amenities[code] ? undefined : true)}>
-              {t(`amenity.${code}`)}
-            </Label>
-          </View>
-        ))}
-      </View>
-
-      {failed && (
-        <View className="gap-2" role="alert">
-          <Text className="text-sm text-destructive">
-            {t(`analyze.failed.${failed}`)}
-          </Text>
-          <Button variant="outline" onPress={submit} disabled={loading}>
-            <Text>{t('common.retry')}</Text>
-          </Button>
+          </Group>
         </View>
-      )}
-      <Button onPress={submit} disabled={loading}>
-        <Text>{t('analyze.submit')}</Text>
-      </Button>
-      {loading && <Waiting label={t('common.analyzing')} />}
-      <Button
-        variant="ghost"
-        onPress={() => {
-          setForm(EMPTY_FORM);
-          setErrors({});
-          setFormKey(formKey + 1);
-        }}>
-        <Text>{t('analyze.clear')}</Text>
-      </Button>
-    </ScrollView>
+
+        <View onLayout={(e) => (tops.current.basics = e.nativeEvent.layout.y)}>
+          <Group>
+            <View className="gap-2" onLayout={(e) => (tops.current.askingRent = e.nativeEvent.layout.y)}>
+              <Label nativeID="rent">{t('analyze.askingRentLabel')}</Label>
+              <Input
+                aria-labelledby="rent"
+                keyboardType="number-pad"
+                placeholder={t('common.required')}
+                value={form.askingRent}
+                onChangeText={(askingRent) => update({ askingRent })}
+              />
+              <Text variant="muted">{t('common.excludingUtilities')}</Text>
+              {errors.askingRent && <Text className="text-sm text-destructive">{errors.askingRent}</Text>}
+            </View>
+            <View className="gap-2" onLayout={(e) => (tops.current.sizeM2 = e.nativeEvent.layout.y)}>
+              <Label nativeID="size">{t('analyze.sizeLabel')}</Label>
+              <Input
+                aria-labelledby="size"
+                keyboardType="decimal-pad"
+                placeholder={t('common.required')}
+                value={form.sizeM2}
+                onChangeText={(sizeM2) => update({ sizeM2 })}
+              />
+              {errors.sizeM2 && <Text className="text-sm text-destructive">{errors.sizeM2}</Text>}
+            </View>
+            <Stepper
+              label={t('common.rooms')}
+              value={form.rooms}
+              min={1}
+              max={10}
+              step={0.5}
+              onChange={(rooms) => update({ rooms: rooms! })}
+            />
+          </Group>
+        </View>
+
+        <View onLayout={(e) => (tops.current.details = e.nativeEvent.layout.y)}>
+          <Group>
+            <View className="gap-1">
+              <Text variant="h4">{t('analyze.moreDetails')}</Text>
+              <Text variant="muted">{t('analyze.moreDetailsHint')}</Text>
+            </View>
+            <View className="gap-2" onLayout={(e) => (tops.current.floor = e.nativeEvent.layout.y)}>
+              <Stepper
+                label={t('common.floor')}
+                value={form.floor}
+                min={0}
+                max={50}
+                optional
+                onChange={(floor) => update({ floor })}
+              />
+              {errors.floor && <Text className="text-sm text-destructive">{errors.floor}</Text>}
+            </View>
+            <Stepper
+              label={t('common.buildingFloors')}
+              value={form.buildingFloors}
+              min={1}
+              max={50}
+              optional
+              onChange={(buildingFloors) => update({ buildingFloors })}
+            />
+            <View className="gap-2" onLayout={(e) => (tops.current.yearBuilt = e.nativeEvent.layout.y)}>
+              <Label nativeID="year">{t('common.yearBuilt')}</Label>
+              <Input
+                aria-labelledby="year"
+                keyboardType="number-pad"
+                maxLength={4}
+                placeholder={t('common.notSet')}
+                value={form.yearBuilt}
+                onChangeText={(yearBuilt) => update({ yearBuilt })}
+              />
+              {errors.yearBuilt && <Text className="text-sm text-destructive">{errors.yearBuilt}</Text>}
+            </View>
+            {AMENITIES.filter((a) => DETAIL_CODES.includes(a.code)).map(({ code }) => (
+              <View key={code} className="gap-2">
+                <Label>{t(`amenity.${code}`)}</Label>
+                <Segmented
+                  label={t(`amenity.${code}`)}
+                  options={CHOICES}
+                  value={form.amenities[code]}
+                  onChange={(value) => setAmenity(code, value)}
+                />
+              </View>
+            ))}
+          </Group>
+        </View>
+
+        <Group>
+          <View className="gap-2">
+            <Label>{t('common.amenities')}</Label>
+            {AMENITIES.filter((a) => !DETAIL_CODES.includes(a.code)).map(({ code }) => (
+              <Choice
+                key={code}
+                role="checkbox"
+                label={t(`amenity.${code}`)}
+                selected={form.amenities[code] === true}
+                onPress={() => setAmenity(code, form.amenities[code] ? undefined : true)}
+              />
+            ))}
+          </View>
+        </Group>
+
+        <Button
+          variant="ghost"
+          onPress={() => {
+            setForm(EMPTY_FORM);
+            setErrors({});
+            setFormKey(formKey + 1);
+          }}>
+          <Text>{t('analyze.clear')}</Text>
+        </Button>
+      </ScrollView>
+      <Footer>
+        {loading ? (
+          <View className="min-h-14 justify-center">
+            <Waiting label={t('common.analyzing')} size={44} />
+          </View>
+        ) : (
+          <>
+            {failed && (
+              <Text className="text-sm text-destructive" role="alert">
+                {t(`analyze.failed.${failed}`)}
+              </Text>
+            )}
+            <Button size="lg" onPress={submit}>
+              <Text>{t(failed ? 'common.retry' : 'analyze.submit')}</Text>
+            </Button>
+          </>
+        )}
+      </Footer>
+    </Screen>
   );
 }

@@ -23,14 +23,18 @@ const PAINTS: Record<'light' | 'dark', Paint[]> = {
   ],
 };
 
+export function usePaints(): Paint[] {
+  const { colorScheme = 'light' } = useColorScheme();
+  return PAINTS[colorScheme];
+}
+
 /**
  * The paint an apartment keeps everywhere. It only tells apartments apart, it never rates them.
  * others: the remaining paints, so the score boards never blend into the apartment's own.
  * shortcut: the sixth apartment repeats the first paint; store a paint per apartment if that confuses.
  */
 export function usePaint(apartmentId: number): { own: Paint; others: Paint[] } {
-  const { colorScheme = 'light' } = useColorScheme();
-  const paints = PAINTS[colorScheme];
+  const paints = usePaints();
   const i = (apartmentId - 1) % paints.length;
   return { own: paints[i], others: [...paints.slice(i + 1), ...paints.slice(0, i)] };
 }

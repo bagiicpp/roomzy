@@ -23,18 +23,18 @@ export function Stepper({ label, value, min, max, step = 1, optional, onChange }
   const up = () => onChange(value === null ? min : Math.min(value + step, max));
   const shown = value === null ? t('common.notSet') : decimal(value);
   return (
-    <View className="gap-2">
+    <View className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <Label>{label}</Label>
-      <View className="flex-row items-center gap-4">
+      <View className="ml-auto flex-row items-center gap-2">
         <Button
           variant="outline"
           size="icon"
           aria-label={t('stepper.decrease', { label })}
           disabled={value === null || (!optional && value <= min)}
           onPress={down}>
-          <Icon as={Minus} />
+          <Icon as={Minus} size={20} />
         </Button>
-        <Text className="min-w-16 text-center" aria-label={t('stepper.value', { label, value: shown })}>
+        <Text className="min-w-20 text-center text-lg font-sans-semibold leading-6" aria-label={t('stepper.value', { label, value: shown })}>
           {shown}
         </Text>
         <Button
@@ -43,7 +43,7 @@ export function Stepper({ label, value, min, max, step = 1, optional, onChange }
           aria-label={t('stepper.increase', { label })}
           disabled={value !== null && value >= max}
           onPress={up}>
-          <Icon as={Plus} />
+          <Icon as={Plus} size={20} />
         </Button>
       </View>
     </View>

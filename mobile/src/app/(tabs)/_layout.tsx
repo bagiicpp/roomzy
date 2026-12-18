@@ -7,12 +7,11 @@ type IconProps = { color: string; size: number };
 
 export default function TabsLayout() {
   return (
-    <Tabs>
+    <Tabs screenOptions={{ headerShown: false }}>
       <Tabs.Screen
         name="index"
         options={{
           title: t('tab.home'),
-          headerShown: false,
           tabBarIcon: ({ color, size }) => <House {...({ color, size } as IconProps)} />,
         }}
       />

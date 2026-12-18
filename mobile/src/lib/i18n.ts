@@ -83,7 +83,6 @@ export const en = {
   'home.budgetValue': '{value}/month',
   'home.recent': 'Recently saved',
   'home.seeAll': 'See all',
-  'home.setPreferences': 'Set preferences',
 
   'saved.title': 'Saved apartments',
   'saved.emptyTitle': 'Nothing saved yet',
@@ -92,16 +91,16 @@ export const en = {
   'saved.score': 'Score {value} / 10',
   'saved.outdated': 'Outdated',
 
-  'compare.title': 'Compare apartments',
   'compare.needTwo': 'Save at least two apartments to compare them. You have {n} saved.',
   'compare.pick': 'Pick two saved apartments to compare.',
+  'compare.change': 'Pick others',
   'compare.characteristics': 'Characteristics',
   'compare.score': 'Score',
   'compare.toDestination': '{mode} to destination',
   'compare.withinKm': '{n} within 1 km',
   'compare.askingVsEstimate': 'Asking vs estimate',
   'compare.better': '{value}, better value',
-  'compare.legend': '▲ marks the better value. Rows with no data for either apartment are hidden.',
+  'compare.legend': 'marks the better value. Rows with no data for either apartment are hidden.',
   'compare.note': 'Rents exclude utilities and deposit. Services counted within 1 km.',
 
   'apartment.deleteTitle': 'Delete apartment?',
@@ -132,7 +131,6 @@ export const en = {
     'Could not analyze this apartment: the server has a problem. Your input is kept; try again later.',
   'analyze.submit': 'Analyze',
   'analyze.clear': 'Clear form',
-  'analyze.choice': '{label}: {choice}',
 
   'preferences.welcome': 'Welcome to Roomzy',
   'preferences.welcomeBody':
@@ -294,7 +292,6 @@ export const sl: Record<Key, string> = {
   'home.budgetValue': '{value}/mesec',
   'home.recent': 'Nazadnje shranjeno',
   'home.seeAll': 'Prikaži vse',
-  'home.setPreferences': 'Nastavi preference',
 
   'saved.title': 'Shranjena stanovanja',
   'saved.emptyTitle': 'Še nič ni shranjenega',
@@ -303,16 +300,16 @@ export const sl: Record<Key, string> = {
   'saved.score': 'Ocena {value} / 10',
   'saved.outdated': 'Zastarelo',
 
-  'compare.title': 'Primerjava stanovanj',
   'compare.needTwo': 'Za primerjavo shrani vsaj dve stanovanji. Shranjenih stanovanj: {n}.',
   'compare.pick': 'Izberi dve shranjeni stanovanji za primerjavo.',
+  'compare.change': 'Izberi drugi dve',
   'compare.characteristics': 'Lastnosti',
   'compare.score': 'Ocena',
   'compare.toDestination': '{mode} do cilja',
   'compare.withinKm': '{n} v radiju 1 km',
   'compare.askingVsEstimate': 'Oglaševana glede na oceno',
   'compare.better': '{value}, boljša vrednost',
-  'compare.legend': '▲ označuje boljšo vrednost. Vrstice brez podatkov za obe stanovanji so skrite.',
+  'compare.legend': 'označuje boljšo vrednost. Vrstice brez podatkov za obe stanovanji so skrite.',
   'compare.note':
     'Najemnine ne vključujejo obratovalnih stroškov in varščine. Storitve so preštete v radiju 1 km.',
 
@@ -344,7 +341,6 @@ export const sl: Record<Key, string> = {
     'Stanovanja ni bilo mogoče analizirati: na strežniku je prišlo do težave. Vnos je ohranjen; poskusi pozneje.',
   'analyze.submit': 'Analiziraj',
   'analyze.clear': 'Počisti obrazec',
-  'analyze.choice': '{label}: {choice}',
 
   'preferences.welcome': 'Dobrodošli v Roomzyju',
   'preferences.welcomeBody':
