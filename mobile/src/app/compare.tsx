@@ -6,13 +6,12 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Text } from '@/components/ui/text';
-import type { ScoreComponentName, ServiceCategory, TravelMode } from '@/lib/api';
+import type { Apartment, ScoreComponentName, ServiceCategory, TravelMode } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { AMENITIES } from '@/lib/preferences';
+import { AMENITIES, type AmenityCode } from '@/lib/preferences';
 import { listSaved, loadSaved, type SavedApartment, type SavedItem } from '@/lib/saved';
-import { partialBasis } from '@/lib/verdict';
-
-const euros = (cents: number) => `€${Math.round(cents / 100)}`;
+import { cn } from '@/lib/utils';
+import { betterIndex, partialBasis } from '@/lib/verdict';
 
 // Same labels as analysis-view.tsx.
 const COMPONENT_LABELS: Record<ScoreComponentName, string> = {
@@ -34,88 +33,135 @@ const CATEGORY_LABELS: Record<ServiceCategory, string> = {
   gym: t('category.gym'),
 };
 
-/** On its own line under the score; empty when all components have a value. */
-function basis(s: SavedApartment): string {
-  const partial = partialBasis(s.analysis.suitability);
-  return partial ? `\n${t('common.basedOn', partial)}` : '';
-}
-
 type Pair = [SavedApartment, SavedApartment];
-type Row = { label: string; values: [string, string] };
+/** value is null when unknown, otherwise the number as shown, so equal-looking cells never get a mark. */
+type Cell = { text: string; value: number | null };
+type Row = { label: string; cells: [Cell, Cell]; better?: 'lower' | 'higher' };
 
-/** One row per criterion, each cell formatted by f for the matching apartment. */
-function rows(pair: Pair, label: string, f: (s: SavedApartment) => string): Row {
-  return { label, values: [f(pair[0]), f(pair[1])] };
+/** One row per criterion, each cell made by f for the matching apartment. */
+function row(pair: Pair, label: string, f: (s: SavedApartment) => Cell, better?: Row['better']): Row {
+  return { label, cells: [f(pair[0]), f(pair[1])], better };
 }
 
+function cell(value: number | null | undefined, format: (v: number) => string, unknown: string): Cell {
+  return value == null ? { text: unknown, value: null } : { text: format(value), value };
+}
+
+const wholeEuros = (cents: number | null | undefined) => (cents == null ? null : Math.round(cents / 100));
+const oneDecimal = (v: number | null | undefined) => (v == null ? null : Number(v.toFixed(1)));
+
+/** Sections without the rows that are unknown for both apartments. */
 function buildRows(pair: Pair): { title: string; rows: Row[] }[] {
-  const score = (name: ScoreComponentName) => (s: SavedApartment) => {
-    const c = s.analysis.suitability.components.find((x) => x.name === name);
-    if (!c || c.value == null) return t('common.noData');
-    return t('common.outOf10', { value: c.value.toFixed(1) });
+  const perMonth = (n: number) => t('common.perMonth', { value: `€${n}` });
+  const outOf10 = (v: number) => t('common.outOf10', { value: v.toFixed(1) });
+  const score = (s: SavedApartment): Cell => {
+    const { suitability } = s.analysis;
+    const c = cell(oneDecimal(suitability.score), outOf10, t('common.noScore'));
+    const partial = partialBasis(suitability);
+    return c.value != null && partial ? { ...c, text: `${c.text}\n${t('common.basedOn', partial)}` } : c;
   };
+  const component = (name: ScoreComponentName) => (s: SavedApartment) =>
+    cell(
+      oneDecimal(s.analysis.suitability.components.find((x) => x.name === name)?.value),
+      outOf10,
+      t('common.noData'),
+    );
   const travel = (mode: TravelMode) => (s: SavedApartment) => {
     const tt = s.analysis.location.travelTimes?.find((x) => x.mode === mode);
-    return tt ? t('common.minutes', { n: Math.round(tt.minutes) }) : t('common.unavailable');
+    return cell(tt && Math.round(tt.minutes), (n) => t('common.minutes', { n }), t('common.unavailable'));
   };
-  const service = (category: ServiceCategory) => (s: SavedApartment) => {
-    const n = s.analysis.location.nearbyServices?.find((x) => x.category === category);
-    return n ? t('compare.withinKm', { n: n.count }) : t('common.unavailable');
-  };
-  const amenity = (code: (typeof AMENITIES)[number]['code']) => (s: SavedApartment) => {
+  const service = (category: ServiceCategory) => (s: SavedApartment) =>
+    cell(
+      s.analysis.location.nearbyServices?.find((x) => x.category === category)?.count,
+      (n) => t('compare.withinKm', { n }),
+      t('common.unavailable'),
+    );
+  const amenity = (code: AmenityCode) => (s: SavedApartment) => {
     const has = s.apartment.amenities?.[code];
-    return has === undefined ? t('common.notSure') : has ? t('common.yes') : t('common.no');
+    return cell(has === undefined ? null : Number(has), (v) => t(v ? 'common.yes' : 'common.no'), t('common.notSure'));
   };
-  const orDash = (v: number | null | undefined, unit = '') => (v == null ? t('common.notGiven') : `${v}${unit}`);
+  const given = (get: (a: Apartment) => number | null | undefined, unit = '') => (s: SavedApartment) =>
+    cell(get(s.apartment), (v) => `${v}${unit}`, t('common.notGiven'));
 
   return [
     {
       title: t('common.rent'),
       rows: [
-        rows(pair, t('common.askingRent'), (s) =>
-          s.apartment.askingRentCents == null
-            ? t('common.notGiven')
-            : t('common.perMonth', { value: euros(s.apartment.askingRentCents) }),
+        row(
+          pair,
+          t('common.askingRent'),
+          (s) => cell(wholeEuros(s.apartment.askingRentCents), perMonth, t('common.notGiven')),
+          'lower',
         ),
-        rows(pair, t('common.estimatedRent'), (s) =>
-          s.analysis.estimatedRentCents == null
-            ? t('common.unavailable')
-            : t('common.perMonth', { value: euros(s.analysis.estimatedRentCents) }),
+        row(pair, t('common.estimatedRent'), (s) =>
+          cell(wholeEuros(s.analysis.estimatedRentCents), perMonth, t('common.unavailable')),
+        ),
+        row(
+          pair,
+          t('compare.askingVsEstimate'),
+          (s) =>
+            cell(
+              wholeEuros(s.analysis.rentDifferenceCents),
+              (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}€${Math.abs(n)}`,
+              t('common.unavailable'),
+            ),
+          'lower',
         ),
       ],
     },
     {
       title: t('compare.characteristics'),
       rows: [
-        rows(pair, t('common.size'), (s) => `${s.apartment.sizeM2} m²`),
-        rows(pair, t('common.rooms'), (s) => String(s.apartment.rooms)),
-        rows(pair, t('common.floor'), (s) => orDash(s.apartment.floor)),
-        rows(pair, t('common.buildingFloors'), (s) => orDash(s.apartment.buildingFloors)),
-        rows(pair, t('common.yearBuilt'), (s) => orDash(s.apartment.yearBuilt)),
-        ...AMENITIES.map((a) => rows(pair, t(`amenity.${a.code}`), amenity(a.code))),
+        // Not marked: whether a larger flat is better depends on the target size, which the score covers.
+        row(pair, t('common.size'), given((a) => a.sizeM2, ' m²')),
+        row(pair, t('common.rooms'), given((a) => a.rooms)),
+        row(pair, t('common.floor'), given((a) => a.floor)),
+        row(pair, t('common.buildingFloors'), given((a) => a.buildingFloors)),
+        row(pair, t('common.yearBuilt'), given((a) => a.yearBuilt)),
+        ...AMENITIES.map((a) => row(pair, t(`amenity.${a.code}`), amenity(a.code))),
       ],
     },
     {
       title: t('common.suitabilityScore'),
       rows: [
-        rows(pair, t('compare.score'), (s) =>
-          s.analysis.suitability.score == null
-            ? t('common.noScore')
-            : t('common.outOf10', { value: s.analysis.suitability.score.toFixed(1) }) + basis(s),
-        ),
+        row(pair, t('compare.score'), score, 'higher'),
         ...(Object.keys(COMPONENT_LABELS) as ScoreComponentName[]).map((n) =>
-          rows(pair, COMPONENT_LABELS[n], score(n)),
+          row(pair, COMPONENT_LABELS[n], component(n), 'higher'),
         ),
       ],
     },
     {
       title: t('common.location'),
       rows: [
-        ...(Object.keys(MODE_LABELS) as TravelMode[]).map((m) => rows(pair, t('compare.toDestination', { mode: MODE_LABELS[m] }), travel(m))),
-        ...(Object.keys(CATEGORY_LABELS) as ServiceCategory[]).map((c) => rows(pair, CATEGORY_LABELS[c], service(c))),
+        ...(Object.keys(MODE_LABELS) as TravelMode[]).map((m) =>
+          row(pair, t('compare.toDestination', { mode: MODE_LABELS[m] }), travel(m), 'lower'),
+        ),
+        ...(Object.keys(CATEGORY_LABELS) as ServiceCategory[]).map((c) => row(pair, CATEGORY_LABELS[c], service(c))),
       ],
     },
-  ];
+  ]
+    .map((section) => ({ ...section, rows: section.rows.filter((r) => r.cells.some((c) => c.value != null)) }))
+    .filter((section) => section.rows.length > 0);
+}
+
+function RowView({ label, cells, better }: Row) {
+  const best = better && betterIndex([cells[0].value, cells[1].value], better);
+  return (
+    // The label has its own line, so long Slovenian words fit at large text sizes.
+    <View className="gap-1 border-t border-border pt-2">
+      <Text variant="muted">{label}</Text>
+      <View className="flex-row gap-4">
+        {cells.map((c, i) => (
+          <Text
+            key={i}
+            className={cn('flex-1', i === best && 'font-sans-semibold text-success')}
+            aria-label={i === best ? t('compare.better', { value: c.text }) : undefined}>
+            {i === best ? `${c.text} ▲` : c.text}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
 }
 
 export default function Compare() {
@@ -139,65 +185,68 @@ export default function Compare() {
   const toggle = (id: number) =>
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length < 2 ? [...s, id] : s));
 
+  const shown = selected.length === 2 ? pair : null;
+
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
-      <Text className="font-display text-3xl" role="heading">{t('compare.title')}</Text>
-      {items.length < 2 ? (
-        <>
-          <Text variant="muted">{t('compare.needTwo', { n: items.length })}</Text>
-          <Link href="/analyze" asChild>
-            <Button>
-              <Text>{t('common.analyzeApartment')}</Text>
-            </Button>
-          </Link>
-        </>
-      ) : (
-        <Text variant="muted">{t('compare.pick')}</Text>
+    // The apartment names (child 1) stay in view while the rows scroll.
+    <ScrollView
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-4 p-6"
+      stickyHeaderIndices={shown ? [1] : undefined}>
+      <View className="gap-4">
+        <Text className="font-display text-3xl" role="heading">{t('compare.title')}</Text>
+        {items.length < 2 ? (
+          <>
+            <Text variant="muted">{t('compare.needTwo', { n: items.length })}</Text>
+            <Link href="/analyze" asChild>
+              <Button>
+                <Text>{t('common.analyzeApartment')}</Text>
+              </Button>
+            </Link>
+          </>
+        ) : (
+          <Text variant="muted">{t('compare.pick')}</Text>
+        )}
+        {items.map((item) => (
+          <Pressable
+            key={item.id}
+            onPress={() => toggle(item.id)}
+            className="flex-row items-center gap-3 rounded-xl border border-border bg-card p-4">
+            <Checkbox
+              checked={selected.includes(item.id)}
+              onCheckedChange={() => toggle(item.id)}
+              disabled={selected.length === 2 && !selected.includes(item.id)}
+            />
+            <Text className="flex-1">{item.locationLabel}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {shown && (
+        // Same horizontal padding and border as the cards, so names line up with their values.
+        <View className="flex-row gap-4 border-x border-background bg-background px-4 py-2">
+          {shown.map((s, i) => (
+            <View key={selected[i]} className="flex-1 gap-1">
+              <Text className="font-sans-semibold" numberOfLines={2}>
+                {s.locationLabel}
+              </Text>
+              {s.outdated && <Text className="text-sm text-destructive">{t('saved.outdated')}</Text>}
+            </View>
+          ))}
+        </View>
       )}
-      {items.map((item) => (
-        <Pressable
-          key={item.id}
-          onPress={() => toggle(item.id)}
-          className="flex-row items-center gap-3 rounded-xl border border-border bg-card p-4">
-          <Checkbox
-            checked={selected.includes(item.id)}
-            onCheckedChange={() => toggle(item.id)}
-            disabled={selected.length === 2 && !selected.includes(item.id)}
-          />
-          <Text className="flex-1">{item.locationLabel}</Text>
-        </Pressable>
-      ))}
-      {pair && selected.length === 2 && (
-        <>
-          <View className="flex-row gap-2">
-            <View className="w-28" />
-            {pair.map((s, i) => (
-              <View key={selected[i]} className="flex-1 gap-1">
-                <Text className="font-sans-semibold">{s.locationLabel}</Text>
-                {s.outdated && (
-                  <Text className="text-sm text-destructive">
-                    {t('common.outdated')}
-                  </Text>
-                )}
-              </View>
-            ))}
-          </View>
-          {buildRows(pair).map((section) => (
+      {shown && (
+        <View className="gap-4">
+          {buildRows(shown).map((section) => (
             <View key={section.title} className="gap-2 rounded-xl border border-border bg-card p-4">
               <Text variant="h4">{section.title}</Text>
               {section.rows.map((r) => (
-                <View key={r.label} className="flex-row gap-2">
-                  <Text variant="muted" className="w-28">
-                    {r.label}
-                  </Text>
-                  <Text className="flex-1">{r.values[0]}</Text>
-                  <Text className="flex-1">{r.values[1]}</Text>
-                </View>
+                <RowView key={r.label} {...r} />
               ))}
             </View>
           ))}
+          <Text variant="muted">{t('compare.legend')}</Text>
           <Text variant="muted">{t('compare.note')}</Text>
-        </>
+        </View>
       )}
     </ScrollView>
   );

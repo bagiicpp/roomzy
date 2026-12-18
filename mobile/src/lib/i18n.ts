@@ -97,6 +97,9 @@ export const en = {
   'compare.score': 'Score',
   'compare.toDestination': '{mode} to destination',
   'compare.withinKm': '{n} within 1 km',
+  'compare.askingVsEstimate': 'Asking vs estimate',
+  'compare.better': '{value}, better value',
+  'compare.legend': '▲ marks the better value. Rows with no data for either apartment are hidden.',
   'compare.note': 'Rents exclude utilities and deposit. Services counted within 1 km.',
 
   'apartment.deleteTitle': 'Delete apartment?',
@@ -300,6 +303,9 @@ export const sl: Record<Key, string> = {
   'compare.score': 'Ocena',
   'compare.toDestination': '{mode} do cilja',
   'compare.withinKm': '{n} v radiju 1 km',
+  'compare.askingVsEstimate': 'Oglaševana glede na oceno',
+  'compare.better': '{value}, boljša vrednost',
+  'compare.legend': '▲ označuje boljšo vrednost. Vrstice brez podatkov za obe stanovanji so skrite.',
   'compare.note':
     'Najemnine ne vključujejo obratovalnih stroškov in varščine. Storitve so preštete v radiju 1 km.',
 

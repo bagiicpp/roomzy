@@ -17,3 +17,10 @@ export function partialBasis({ components }: Suitability): { n: number; total: n
   const n = components.filter((c) => c.value != null).length;
   return n < components.length ? { n, total: components.length } : null;
 }
+
+/** Index of the better of two values; null for a tie or when either is unknown. */
+export function betterIndex(values: [number | null, number | null], better: 'lower' | 'higher'): 0 | 1 | null {
+  const [a, b] = values;
+  if (a == null || b == null || a === b) return null;
+  return a < b === (better === 'lower') ? 0 : 1;
+}
