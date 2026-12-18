@@ -17,7 +17,9 @@ import type {
   TravelMode,
   TravelTimesUnavailableReason,
 } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { coveredCity } from '@/lib/apartment';
+import { destinationCity } from '@/lib/destinations';
+import { decimal, duration, euros, signedEuros, t } from '@/lib/i18n';
 import type { Preferences } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
 import { partialBasis, rentVerdict, scoreVerdict } from '@/lib/verdict';
@@ -63,12 +65,6 @@ const FEATURE_LABELS: Record<string, string> = {
 
 // Below this the model is less precise (documentation/MODEL-CARD.md).
 const SMALL_FLAT_M2 = 35;
-
-/** Whole euros per month; cents are not shown. */
-const euros = (cents: number) => `€${Math.round(cents / 100)}`;
-
-/** Whole signed euros, e.g. +€20 or −€56. */
-const signedEuros = (cents: number) => `${cents < 0 ? '−' : '+'}€${Math.round(Math.abs(cents) / 100)}`;
 
 function rentBadge(differenceCents: number): string {
   const diff = Math.round(Math.abs(differenceCents) / 100);
@@ -158,8 +154,8 @@ function ScoreRing({ score }: { score: number }) {
       <Text
         className="font-display text-3xl text-ink-foreground"
         maxFontSizeMultiplier={1.2}
-        aria-label={t('common.outOf10', { value: score.toFixed(1) })}>
-        {score.toFixed(1)}
+        aria-label={t('common.outOf10', { value: decimal(score, 1) })}>
+        {decimal(score, 1)}
       </Text>
     </View>
   );
@@ -194,7 +190,7 @@ function ScoreCard({ suitability, unknownAmenities }: { suitability: Suitability
             <Text className={c.value == null ? 'text-ink-foreground/70' : 'text-ink-foreground'}>
               {c.value == null
                 ? COMPONENT_UNAVAILABLE[c.unavailableReason ?? 'data_unavailable']
-                : t('common.outOf10', { value: c.value.toFixed(1) })}
+                : t('common.outOf10', { value: decimal(c.value, 1) })}
             </Text>
           </View>
           {c.value != null && (
@@ -237,6 +233,9 @@ export function AnalysisView({
   const unknownAmenities = (preferences?.amenities ?? [])
     .filter((code) => apartment.amenities?.[code] === undefined)
     .map((code) => t(`amenity.${code}`));
+  const apartmentCity = coveredCity(apartment.latitude, apartment.longitude);
+  const goalCity = preferences?.destination ? destinationCity(preferences.destination) : null;
+  const otherCity = apartmentCity && goalCity !== apartmentCity ? goalCity : null;
   const estimateUnavailable =
     analysis.estimateUnavailableReason === 'outside_coverage'
       ? t('view.outsideCoverage')
@@ -284,7 +283,7 @@ export function AnalysisView({
         <Collapsible title={t('view.whyEstimate')}>
           <Text variant="muted">{t('view.whyBody')}</Text>
           <View className="flex-row justify-between gap-4">
-            <Text className="flex-1">{t('view.startingPoint', { size: apartment.sizeM2 })}</Text>
+            <Text className="flex-1">{t('view.startingPoint', { size: decimal(apartment.sizeM2) })}</Text>
             <Text>{euros(explanation.baseRentCents)}</Text>
           </View>
           {explanation.contributions.map((c) => (
@@ -314,6 +313,7 @@ export function AnalysisView({
 
       <Collapsible title={t('view.locationSection')}>
         <Text variant="large">{t('view.travel')}</Text>
+        {otherCity && <Text>{t('view.otherCity', { city: otherCity })}</Text>}
         {location.travelTimes == null ? (
           <Text variant="muted">
             {TRAVEL_UNAVAILABLE[location.travelTimesUnavailableReason ?? 'provider_unavailable']}
@@ -322,7 +322,7 @@ export function AnalysisView({
           location.travelTimes.map((tt) => (
             <View key={tt.mode} className="flex-row justify-between">
               <Text>{MODE_LABELS[tt.mode]}</Text>
-              <Text>{t('common.minutes', { n: Math.round(tt.minutes) })}</Text>
+              <Text>{duration(tt.minutes)}</Text>
             </View>
           ))
         )}

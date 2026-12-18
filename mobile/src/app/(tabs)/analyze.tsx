@@ -273,7 +273,7 @@ export default function Analyze() {
                     aria-label={t('analyze.choice', { label: t(`amenity.${code}`), choice: choice.label })}
                     onPress={() => setAmenity(code, choice.value)}
                     className={cn(
-                      'min-h-11 justify-center rounded-md border border-border bg-card px-3 py-2',
+                      'min-h-11 justify-center rounded-md border border-input bg-card px-3 py-2',
                       selected && 'border-primary bg-accent',
                     )}>
                     <Text className="text-sm">{choice.label}</Text>

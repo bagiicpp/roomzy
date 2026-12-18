@@ -22,6 +22,8 @@ export const en = {
   'common.outOf10': '{value} / 10',
   'common.basedOn': 'Based on {n} of {total} components',
   'common.minutes': '{n} min',
+  'common.hours': '{h} h',
+  'common.hoursMinutes': '{h} h {n} min',
   'common.excludingUtilities': 'Excluding utilities and deposit.',
   'common.outdated': 'Outdated: your preferences changed since this Analysis.',
   'common.analyzeApartment': 'Analyze an apartment',
@@ -78,7 +80,7 @@ export const en = {
   'home.intro': 'See whether an asking rent is in line with the estimate, and how well the apartment fits you.',
   'home.yourPreferences': 'Your preferences',
   'home.budget': 'Budget',
-  'home.budgetValue': '€{n}/month',
+  'home.budgetValue': '{value}/month',
   'home.recent': 'Recently saved',
   'home.seeAll': 'See all',
   'home.setPreferences': 'Set preferences',
@@ -182,6 +184,7 @@ export const en = {
   'view.weight': 'weight {n}%',
   'view.locationSection': 'Location and nearby services',
   'view.travel': 'Travel to your destination',
+  'view.otherCity': 'Your destination is in another city: {city}.',
   'view.nearby': 'Nearby services',
   'view.noneWithinKm': 'None within 1 km',
   'view.nearest': 'Nearest: {value}',
@@ -201,7 +204,7 @@ export const en = {
   'importance.title': 'Across all apartments',
   'importance.body':
     'Model-wide, not about this apartment: the estimate relies most on {list}.',
-  'importance.error': 'Typical error: ±€{n} / month',
+  'importance.error': 'Typical error: ±{value} / month',
 };
 
 export type Key = keyof typeof en;
@@ -227,6 +230,8 @@ export const sl: Record<Key, string> = {
   'common.outOf10': '{value} / 10',
   'common.basedOn': 'Na podlagi {n} od {total} delov ocene',
   'common.minutes': '{n} min',
+  'common.hours': '{h} h',
+  'common.hoursMinutes': '{h} h {n} min',
   'common.excludingUtilities': 'Brez obratovalnih stroškov in varščine.',
   'common.outdated': 'Zastarelo: tvoje preference so se spremenile od te analize.',
   'common.analyzeApartment': 'Analiziraj stanovanje',
@@ -284,7 +289,7 @@ export const sl: Record<Key, string> = {
   'home.intro': 'Preveri, ali se oglaševana najemnina ujema z oceno in kako dobro ti stanovanje ustreza.',
   'home.yourPreferences': 'Tvoje preference',
   'home.budget': 'Proračun',
-  'home.budgetValue': '€{n}/mesec',
+  'home.budgetValue': '{value}/mesec',
   'home.recent': 'Nazadnje shranjeno',
   'home.seeAll': 'Prikaži vse',
   'home.setPreferences': 'Nastavi preference',
@@ -391,6 +396,7 @@ export const sl: Record<Key, string> = {
   'view.weight': 'utež {n} %',
   'view.locationSection': 'Lokacija in storitve v bližini',
   'view.travel': 'Pot do tvojega cilja',
+  'view.otherCity': 'Tvoj cilj je v drugem mestu: {city}.',
   'view.nearby': 'Storitve v bližini',
   'view.noneWithinKm': 'Nič v radiju 1 km',
   'view.nearest': 'Najbližje: {value}',
@@ -410,13 +416,41 @@ export const sl: Record<Key, string> = {
   'importance.title': 'Pri vseh stanovanjih',
   'importance.body':
     'Velja za celoten model, ne za to stanovanje: ocena se najbolj opira na {list}.',
-  'importance.error': 'Tipična napaka: ±€{n} / mesec',
+  'importance.error': 'Tipična napaka: ±{value} / mesec',
 };
 
 // Read once at startup. Hermes ships Intl.
 const locale = Intl.DateTimeFormat().resolvedOptions().locale;
-const dictionary: Record<Key, string> = locale.toLowerCase().startsWith('sl') ? sl : en;
+const slovenian = locale.toLowerCase().startsWith('sl');
+const dictionary: Record<Key, string> = slovenian ? sl : en;
 
 export function t(key: Key, params?: Record<string, string | number>): string {
   return dictionary[key].replace(/\{(\w+)\}/g, (_, name: string) => String(params?.[name] ?? `{${name}}`));
+}
+
+/** In the app language: 3.6 in English, 3,6 in Slovenian. */
+export function decimal(value: number, digits?: number): string {
+  const text = digits === undefined ? String(value) : value.toFixed(digits);
+  return slovenian ? text.replace('.', ',') : text;
+}
+
+/** Whole euros in the app language: €440 in English, 440 € in Slovenian. */
+export function euros(cents: number): string {
+  const whole = Math.round(Math.abs(cents) / 100);
+  const sign = cents < 0 && whole > 0 ? '−' : '';
+  return slovenian ? `${sign}${whole}\u00a0€` : `${sign}€${whole}`;
+}
+
+/** With a plus when positive, e.g. +€20. */
+export function signedEuros(cents: number): string {
+  return Math.round(cents / 100) > 0 ? `+${euros(cents)}` : euros(cents);
+}
+
+/** Minutes, or hours and minutes from one hour on. */
+export function duration(minutes: number): string {
+  const total = Math.round(minutes);
+  const h = Math.floor(total / 60);
+  const n = total % 60;
+  if (h === 0) return t('common.minutes', { n });
+  return n === 0 ? t('common.hours', { h }) : t('common.hoursMinutes', { h, n });
 }

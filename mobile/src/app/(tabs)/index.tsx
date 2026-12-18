@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { getPreferences, hasSeenOnboarding, markOnboardingSeen } from '@/lib/database';
-import { t } from '@/lib/i18n';
+import { decimal, euros, t } from '@/lib/i18n';
 import type { Preferences } from '@/lib/preferences';
 import { listSaved, type SavedItem } from '@/lib/saved';
 
@@ -44,9 +44,9 @@ export default function Home() {
   const facts = [
     {
       label: t('home.budget'),
-      value: prefs?.budgetCents != null ? t('home.budgetValue', { n: prefs.budgetCents / 100 }) : t('common.notSet'),
+      value: prefs?.budgetCents != null ? t('home.budgetValue', { value: euros(prefs.budgetCents) }) : t('common.notSet'),
     },
-    { label: t('common.size'), value: prefs?.targetSizeM2 != null ? `${prefs.targetSizeM2} m²` : t('common.notSet') },
+    { label: t('common.size'), value: prefs?.targetSizeM2 != null ? `${decimal(prefs.targetSizeM2)} m²` : t('common.notSet') },
     { label: t('common.destination'), value: prefs?.destination?.label ?? t('common.notSet') },
   ];
 
@@ -115,9 +115,9 @@ export default function Home() {
                   <Text variant="muted">
                     {[
                       item.askingRentCents != null &&
-                        t('common.perMonth', { value: `€${Math.round(item.askingRentCents / 100)}` }),
-                      `${item.sizeM2} m²`,
-                      `${t('common.rooms')}: ${item.rooms}`,
+                        t('common.perMonth', { value: euros(item.askingRentCents) }),
+                      `${decimal(item.sizeM2)} m²`,
+                      `${t('common.rooms')}: ${decimal(item.rooms)}`,
                     ]
                       .filter(Boolean)
                       .join(' · ')}
@@ -125,7 +125,7 @@ export default function Home() {
                   {item.outdated && <Text className="text-sm text-destructive">{t('saved.outdated')}</Text>}
                 </View>
                 <Text className="rounded-full bg-accent px-3 py-1 font-sans-medium">
-                  {item.suitabilityScore == null ? t('common.noScore') : item.suitabilityScore.toFixed(1)}
+                  {item.suitabilityScore == null ? t('common.noScore') : decimal(item.suitabilityScore, 1)}
                 </Text>
               </Pressable>
             </Link>

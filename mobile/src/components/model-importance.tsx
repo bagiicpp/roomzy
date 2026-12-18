@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { t } from '@/lib/i18n';
+import { euros, t } from '@/lib/i18n';
 import { getModel, type ModelInfo } from '@/lib/api';
 
 // Same group names as the Analysis explanation (backend EXPLANATION_GROUPS).
@@ -42,7 +42,7 @@ export function ModelImportance() {
         })}
       </Text>
       <Text variant="muted">
-        {t('importance.error', { n: Math.round(model.validationMaeCents / 100) })}
+        {t('importance.error', { value: euros(model.validationMaeCents) })}
       </Text>
     </View>
   );

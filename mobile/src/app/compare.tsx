@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Text } from '@/components/ui/text';
 import type { Apartment, ScoreComponentName, ServiceCategory, TravelMode } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { decimal, duration, euros, signedEuros, t } from '@/lib/i18n';
 import { AMENITIES, type AmenityCode } from '@/lib/preferences';
 import { listSaved, loadSaved, type SavedApartment, type SavedItem } from '@/lib/saved';
 import { cn } from '@/lib/utils';
@@ -35,7 +35,7 @@ const CATEGORY_LABELS: Record<ServiceCategory, string> = {
 
 type Pair = [SavedApartment, SavedApartment];
 /** value is null when unknown, otherwise the number as shown, so equal-looking cells never get a mark. */
-type Cell = { text: string; value: number | null };
+type Cell = { text: string; value: number | null; note?: string };
 type Row = { label: string; cells: [Cell, Cell]; better?: 'lower' | 'higher' };
 
 /** One row per criterion, each cell made by f for the matching apartment. */
@@ -52,13 +52,13 @@ const oneDecimal = (v: number | null | undefined) => (v == null ? null : Number(
 
 /** Sections without the rows that are unknown for both apartments. */
 function buildRows(pair: Pair): { title: string; rows: Row[] }[] {
-  const perMonth = (n: number) => t('common.perMonth', { value: `€${n}` });
-  const outOf10 = (v: number) => t('common.outOf10', { value: v.toFixed(1) });
+  const perMonth = (n: number) => t('common.perMonth', { value: euros(n * 100) });
+  const outOf10 = (v: number) => t('common.outOf10', { value: decimal(v, 1) });
   const score = (s: SavedApartment): Cell => {
     const { suitability } = s.analysis;
     const c = cell(oneDecimal(suitability.score), outOf10, t('common.noScore'));
     const partial = partialBasis(suitability);
-    return c.value != null && partial ? { ...c, text: `${c.text}\n${t('common.basedOn', partial)}` } : c;
+    return c.value != null && partial ? { ...c, note: t('common.basedOn', partial) } : c;
   };
   const component = (name: ScoreComponentName) => (s: SavedApartment) =>
     cell(
@@ -68,7 +68,7 @@ function buildRows(pair: Pair): { title: string; rows: Row[] }[] {
     );
   const travel = (mode: TravelMode) => (s: SavedApartment) => {
     const tt = s.analysis.location.travelTimes?.find((x) => x.mode === mode);
-    return cell(tt && Math.round(tt.minutes), (n) => t('common.minutes', { n }), t('common.unavailable'));
+    return cell(tt && Math.round(tt.minutes), duration, t('common.unavailable'));
   };
   const service = (category: ServiceCategory) => (s: SavedApartment) =>
     cell(
@@ -81,7 +81,7 @@ function buildRows(pair: Pair): { title: string; rows: Row[] }[] {
     return cell(has === undefined ? null : Number(has), (v) => t(v ? 'common.yes' : 'common.no'), t('common.notSure'));
   };
   const given = (get: (a: Apartment) => number | null | undefined, unit = '') => (s: SavedApartment) =>
-    cell(get(s.apartment), (v) => `${v}${unit}`, t('common.notGiven'));
+    cell(get(s.apartment), (v) => `${decimal(v)}${unit}`, t('common.notGiven'));
 
   return [
     {
@@ -102,7 +102,7 @@ function buildRows(pair: Pair): { title: string; rows: Row[] }[] {
           (s) =>
             cell(
               wholeEuros(s.analysis.rentDifferenceCents),
-              (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}€${Math.abs(n)}`,
+              (n) => signedEuros(n * 100),
               t('common.unavailable'),
             ),
           'lower',
@@ -152,12 +152,14 @@ function RowView({ label, cells, better }: Row) {
       <Text variant="muted">{label}</Text>
       <View className="flex-row gap-4">
         {cells.map((c, i) => (
-          <Text
-            key={i}
-            className={cn('flex-1', i === best && 'font-sans-semibold text-success')}
-            aria-label={i === best ? t('compare.better', { value: c.text }) : undefined}>
-            {i === best ? `${c.text} ▲` : c.text}
-          </Text>
+          <View key={i} className="flex-1">
+            <Text
+              className={cn(i === best && 'font-sans-semibold text-success')}
+              aria-label={i === best ? t('compare.better', { value: c.text }) : undefined}>
+              {i === best ? `${c.text} ▲` : c.text}
+            </Text>
+            {c.note && <Text variant="muted">{c.note}</Text>}
+          </View>
         ))}
       </View>
     </View>
@@ -226,7 +228,7 @@ export default function Compare() {
         <View className="flex-row gap-4 border-x border-background bg-background px-4 py-2">
           {shown.map((s, i) => (
             <View key={selected[i]} className="flex-1 gap-1">
-              <Text className="font-sans-semibold" numberOfLines={2}>
+              <Text className="font-sans-semibold" numberOfLines={3}>
                 {s.locationLabel}
               </Text>
               {s.outdated && <Text className="text-sm text-destructive">{t('saved.outdated')}</Text>}

@@ -5,10 +5,8 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { t } from '@/lib/i18n';
+import { decimal, euros, t } from '@/lib/i18n';
 import { listSaved, type SavedItem } from '@/lib/saved';
-
-const euros = (cents: number) => `€${Math.round(cents / 100)}`;
 
 export default function Saved() {
   const db = useSQLiteContext();
@@ -56,7 +54,7 @@ export default function Saved() {
               })}
             </Text>
             <Text variant="muted">
-              {item.suitabilityScore == null ? t('common.noScore') : t('saved.score', { value: item.suitabilityScore.toFixed(1) })}
+              {item.suitabilityScore == null ? t('common.noScore') : t('saved.score', { value: decimal(item.suitabilityScore, 1) })}
               {item.suitabilityScore != null &&
                 item.scoredComponents < item.totalComponents &&
                 ` · ${t('common.basedOn', { n: item.scoredComponents, total: item.totalComponents })}`}

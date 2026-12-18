@@ -2,6 +2,11 @@
 // Same points as COLLEGES in ml/poland.py. A geocoded search comes later.
 export type Destination = { label: string; latitude: number; longitude: number };
 
+/** The city a destination from the list below is in. */
+export function destinationCity({ label }: Destination): string | null {
+  return Object.entries(DESTINATIONS).find(([, places]) => places.some((p) => p.label === label))?.[0] ?? null;
+}
+
 export const DESTINATIONS: Record<'Maribor' | 'Ljubljana', Destination[]> = {
   Maribor: [
     { label: 'FERI, Koroška cesta 46', latitude: 46.562063, longitude: 15.623446 },

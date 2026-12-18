@@ -68,6 +68,9 @@ export default function PreferencesScreen() {
             {t('preferences.welcome')}
           </Text>
           <Text variant="muted">{t('preferences.welcomeBody')}</Text>
+          <Button variant="outline" className="mt-2 self-start" onPress={() => router.back()}>
+            <Text>{t('preferences.skip')}</Text>
+          </Button>
         </View>
       )}
       <View className="gap-2">
@@ -109,7 +112,7 @@ export default function PreferencesScreen() {
                   aria-checked={selected}
                   onPress={() => update({ destination: selected ? null : place })}
                   className={cn(
-                    'min-h-11 justify-center rounded-md border border-border bg-card px-3 py-2',
+                    'min-h-11 justify-center rounded-md border border-input bg-card px-3 py-2',
                     selected && 'border-primary bg-accent',
                   )}>
                   <Text className="text-sm">{place.label}</Text>
@@ -136,33 +139,31 @@ export default function PreferencesScreen() {
         ))}
       </View>
 
-      <View className="gap-3">
-        <Label>{t('preferences.weights')}</Label>
-        <Text variant="muted">{t('preferences.weightsHint')}</Text>
-        {WEIGHT_LABELS.map(([name, label]) => (
-          <Stepper
-            key={name}
-            label={label}
-            value={form.weights[name]}
-            min={0}
-            max={100}
-            step={10}
-            onChange={(v) => update({ weights: { ...form.weights, [name]: v ?? 0 } })}
-          />
-        ))}
-        <Button variant="outline" onPress={() => update({ weights: DEFAULT_WEIGHTS })}>
-          <Text>{t('preferences.reset')}</Text>
-        </Button>
-      </View>
+      {/* Left for later on first launch; the defaults are saved. */}
+      {!onboarding && (
+        <View className="gap-3">
+          <Label>{t('preferences.weights')}</Label>
+          <Text variant="muted">{t('preferences.weightsHint')}</Text>
+          {WEIGHT_LABELS.map(([name, label]) => (
+            <Stepper
+              key={name}
+              label={label}
+              value={form.weights[name]}
+              min={0}
+              max={100}
+              step={10}
+              onChange={(v) => update({ weights: { ...form.weights, [name]: v ?? 0 } })}
+            />
+          ))}
+          <Button variant="outline" onPress={() => update({ weights: DEFAULT_WEIGHTS })}>
+            <Text>{t('preferences.reset')}</Text>
+          </Button>
+        </View>
+      )}
 
       <Button onPress={save}>
         <Text>{t('preferences.save')}</Text>
       </Button>
-      {onboarding && (
-        <Button variant="ghost" onPress={() => router.back()}>
-          <Text>{t('preferences.skip')}</Text>
-        </Button>
-      )}
     </ScrollView>
   );
 }
