@@ -13,6 +13,8 @@ import type {
   TravelTimesUnavailableReason,
 } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+import { rentVerdict } from '@/lib/verdict';
 
 const COMPONENT_LABELS: Record<ScoreComponentName, string> = {
   affordability: t('component.affordability'),
@@ -45,13 +47,16 @@ const SERVICES_UNAVAILABLE: Record<NearbyServicesUnavailableReason, string> = {
 };
 // The backend sends these English group names (EXPLANATION_GROUPS); unknown names are shown as sent.
 const FEATURE_LABELS: Record<string, string> = {
-  Size: t('group.size'),
+  Size: t('view.sizeEffect'),
   Rooms: t('group.rooms'),
   Floor: t('group.floor'),
   'Building age': t('group.buildingAge'),
   'Balcony and lift': t('group.balconyAndLift'),
   Location: t('group.location'),
 };
+
+// Below this the model is less precise (documentation/MODEL-CARD.md).
+const SMALL_FLAT_M2 = 35;
 
 /** Whole euros per month; cents are not shown. */
 const euros = (cents: number) => `€${Math.round(cents / 100)}`;
@@ -63,6 +68,41 @@ function rentBadge(differenceCents: number): string {
   const diff = Math.round(Math.abs(differenceCents) / 100);
   if (diff === 0) return t('view.rentMatches');
   return t(differenceCents > 0 ? 'view.rentAbove' : 'view.rentBelow', { value: euros(Math.abs(differenceCents)) });
+}
+
+const TONES = {
+  warning: { tag: 'bg-warning-soft', dot: 'bg-warning', text: 'text-warning' },
+  success: { tag: 'bg-success-soft', dot: 'bg-success', text: 'text-success' },
+  info: { tag: 'bg-info-soft', dot: 'bg-info', text: 'text-info' },
+};
+
+function StatusTag({ tone, label }: { tone: keyof typeof TONES; label: string }) {
+  return (
+    <View className={cn('flex-row items-center gap-2 self-start rounded-full px-3 py-1', TONES[tone].tag)}>
+      <View className={cn('size-2 rounded-full', TONES[tone].dot)} />
+      <Text className={cn('shrink font-sans-medium', TONES[tone].text)}>{label}</Text>
+    </View>
+  );
+}
+
+const VERDICT_TONES = { above: 'warning', within: 'success', below: 'info' } as const;
+
+/** Against the likely range; without a range, against the estimate itself. */
+function RentTag({ askingCents, analysis }: { askingCents: number; analysis: AnalyzeResponse }) {
+  const { estimatedRentRange: range, rentDifferenceCents: difference } = analysis;
+  if (difference == null) return null;
+  if (range == null) {
+    const euroDifference = Math.round(difference / 100);
+    const tone = euroDifference > 0 ? 'warning' : euroDifference < 0 ? 'info' : 'success';
+    return <StatusTag tone={tone} label={rentBadge(difference)} />;
+  }
+  const verdict = rentVerdict(askingCents, range);
+  return (
+    <View className="gap-1">
+      <StatusTag tone={VERDICT_TONES[verdict]} label={t(`view.range.${verdict}`)} />
+      <Text variant="muted">{rentBadge(difference)}</Text>
+    </View>
+  );
 }
 
 const maxContribution = (e: Explanation) =>
@@ -94,6 +134,7 @@ export function AnalysisView({
   return (
     <View className="gap-4">
       <Section title={t('common.rent')}>
+        {apartment.askingRentCents != null && <RentTag askingCents={apartment.askingRentCents} analysis={analysis} />}
         <View className="flex-row gap-4">
           <View className="flex-1 gap-1">
             <Text variant="muted">{t('common.askingRent')}</Text>
@@ -120,8 +161,8 @@ export function AnalysisView({
             )}
           </View>
         </View>
-        {analysis.rentDifferenceCents != null && (
-          <Text className="font-sans-medium">{rentBadge(analysis.rentDifferenceCents)}</Text>
+        {analysis.estimatedRentCents != null && apartment.sizeM2 < SMALL_FLAT_M2 && (
+          <Text className="text-sm">{t('view.smallFlat', { n: SMALL_FLAT_M2 })}</Text>
         )}
         <Text variant="muted">{t('common.excludingUtilities')}</Text>
       </Section>
@@ -129,19 +170,19 @@ export function AnalysisView({
       {analysis.estimatedRentCents != null && explanation != null && (
         <Section title={t('view.whyEstimate')}>
           <Text variant="muted">{t('view.whyBody')}</Text>
-          <View className="flex-row justify-between">
-            <Text>{t('view.typicalRent')}</Text>
+          <View className="flex-row justify-between gap-4">
+            <Text className="flex-1">{t('view.startingPoint', { size: apartment.sizeM2 })}</Text>
             <Text>{euros(explanation.baseRentCents)}</Text>
           </View>
           {explanation.contributions.map((c) => (
             <View key={c.feature} className="gap-1">
-              <View className="flex-row justify-between">
-                <Text>{FEATURE_LABELS[c.feature] ?? c.feature}</Text>
+              <View className="flex-row justify-between gap-4">
+                <Text className="flex-1">{FEATURE_LABELS[c.feature] ?? c.feature}</Text>
                 <Text>{signedEuros(c.contributionCents)}</Text>
               </View>
               <View className="h-2 overflow-hidden rounded-full bg-muted">
                 <View
-                  className={`h-2 rounded-full ${c.contributionCents < 0 ? 'bg-destructive' : 'bg-primary'}`}
+                  className={`h-2 rounded-full ${c.contributionCents < 0 ? 'bg-info' : 'bg-warning'}`}
                   style={{
                     width: `${(Math.abs(c.contributionCents) / maxContribution(explanation)) * 100}%`,
                   }}

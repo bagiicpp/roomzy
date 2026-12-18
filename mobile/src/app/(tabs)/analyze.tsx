@@ -138,9 +138,12 @@ export default function Analyze() {
     return (
       // The keys keep the form and the result from sharing a scroll position.
       <ScrollView key="result" className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
-        <Text variant="h1" className="font-display text-3xl">
-          {t('common.analysis')}
-        </Text>
+        <View className="gap-1">
+          <Text variant="h1" className="font-display text-3xl">
+            {t('common.analysis')}
+          </Text>
+          <Text className="text-muted-foreground">{shown.locationLabel}</Text>
+        </View>
         <AnalysisView apartment={shown.apartment} analysis={shown.analysis} />
         {shown.analysis.explanation && <ModelImportance />}
         <Button onPress={save} disabled={saving || shown.saved}>
