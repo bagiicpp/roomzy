@@ -34,8 +34,8 @@ export function ModelImportance() {
   const top = [...shares].sort((a, b) => b[1] - a[1]).slice(0, 3);
 
   return (
-    <View className="gap-2 rounded-xl border border-border bg-card p-4">
-      <Text variant="h4">{t('importance.title')}</Text>
+    <View className="gap-1 border-t border-border pt-3">
+      <Text className="font-sans-semibold" role="heading">{t('importance.title')}</Text>
       <Text variant="muted">
         {t('importance.body', {
           list: top.map(([name, share]) => `${name} (${Math.round(share * 100)}%)`).join(', '),

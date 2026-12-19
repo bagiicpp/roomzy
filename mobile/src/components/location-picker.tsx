@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import MapView, { Marker, type LatLng } from 'react-native-maps';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
 import { useColorScheme } from 'nativewind';
 
+import { CityNote, PinMap } from '@/components/pin-map';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
-import { Waiting } from '@/components/waiting';
+import { SlowNotice } from '@/components/waiting';
 import { failureOf, geocode, FIXTURES, type Failure, type GeocodeResult } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { coveredCity, type PickedLocation } from '@/lib/apartment';
+import type { PickedLocation } from '@/lib/apartment';
 
 const MIN_QUERY_LENGTH = 3;
 const DEBOUNCE_MS = 300;
@@ -28,7 +29,7 @@ type Props = {
 
 export function LocationPicker({ value, onChange, error }: Props) {
   const { colorScheme = 'light' } = useColorScheme();
-  const map = useRef<MapView>(null);
+  const [adjusting, setAdjusting] = useState(false);
   const [query, setQuery] = useState(value?.label ?? '');
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
   const [failed, setFailed] = useState<Failure | null>(null);
@@ -67,7 +68,6 @@ export function LocationPicker({ value, onChange, error }: Props) {
   function pick({ label, latitude, longitude }: GeocodeResult) {
     onChange({ label, latitude, longitude });
     setQuery(label);
-    map.current?.animateToRegion({ latitude, longitude, latitudeDelta: ZOOM, longitudeDelta: ZOOM });
   }
 
   function retry() {
@@ -75,24 +75,26 @@ export function LocationPicker({ value, onChange, error }: Props) {
     setAttempt(attempt + 1);
   }
 
-  function movePin({ latitude, longitude }: LatLng) {
-    if (!value) return;
-    onChange({ ...value, latitude, longitude });
-    map.current?.animateCamera({ center: { latitude, longitude } });
-  }
-  const city = value && coveredCity(value.latitude, value.longitude);
-
   return (
     <View className="gap-2">
       <Label nativeID="address">{t('location.address')}</Label>
-      <Input
-        aria-labelledby="address"
-        placeholder={t('location.search')}
-        autoCorrect={false}
-        value={query}
-        onChangeText={setQuery}
-      />
-      {pending && <Waiting label={t('location.searching')} />}
+      <View className="justify-center">
+        <Input
+          aria-labelledby="address"
+          aria-busy={pending}
+          className="pr-12"
+          placeholder={t('location.search')}
+          autoCorrect={false}
+          value={query}
+          onChangeText={setQuery}
+        />
+        {pending && (
+          <View className="absolute right-4" pointerEvents="none">
+            <ActivityIndicator className="text-foreground" aria-label={t('location.searching')} />
+          </View>
+        )}
+      </View>
+      {pending && <SlowNotice />}
       {searching && !pending && failed && (
         <View className="gap-2" role="alert">
           <Text className="text-sm text-destructive">{t(`location.searchFailed.${failed}`)}</Text>
@@ -108,41 +110,36 @@ export function LocationPicker({ value, onChange, error }: Props) {
           role="button"
           aria-label={t('location.use', { label: r.label })}
           onPress={() => pick(r)}
-          className="min-h-11 justify-center rounded-md border border-input bg-card px-3 py-2 active:bg-accent">
-          <Text className="text-sm">{r.label}</Text>
+          className="min-h-12 justify-center rounded-md border border-input px-4 py-2 active:bg-accent">
+          <Text className="leading-5">{r.label}</Text>
         </Pressable>
       ))}
       {error && <Text className="text-sm text-destructive">{error}</Text>}
 
       {value && (
         <>
-          <MapView
-            ref={map}
-            style={{ height: 240, borderRadius: 8 }}
-            // A finger on the map scrolls the form; the map recentres on the pin instead of panning.
-            scrollEnabled={false}
-            userInterfaceStyle={colorScheme}
-            initialRegion={{ ...value, latitudeDelta: ZOOM, longitudeDelta: ZOOM }}
-            onPress={(e) => movePin(e.nativeEvent.coordinate)}
-            accessibilityLabel={t('location.mapLabel')}>
-            <Marker
-              draggable
-              title={t('location.marker')}
-              coordinate={value}
-              onDragEnd={(e) => movePin(e.nativeEvent.coordinate)}
+          {/* Only a picture: touches go to the form, so it scrolls. */}
+          <View pointerEvents="none" aria-hidden>
+            <MapView
+              style={{ height: 180, borderRadius: 14, overflow: 'hidden' }}
+              userInterfaceStyle={colorScheme}
+              region={{ latitude: value.latitude, longitude: value.longitude, latitudeDelta: ZOOM, longitudeDelta: ZOOM }}>
+              <Marker coordinate={value} />
+            </MapView>
+          </View>
+          <CityNote latitude={value.latitude} longitude={value.longitude} />
+          <Button variant="outline" onPress={() => setAdjusting(true)}>
+            <Text>{t('location.adjust')}</Text>
+          </Button>
+          {adjusting && (
+            <PinMap
+              start={value}
+              onClose={() => setAdjusting(false)}
+              onConfirm={(point) => {
+                onChange({ ...value, ...point });
+                setAdjusting(false);
+              }}
             />
-          </MapView>
-          <Text variant="muted">{t('location.hint')}</Text>
-          {city ? (
-            <Text className="text-sm" aria-live="polite">
-              {t('location.city', { city })}
-            </Text>
-          ) : (
-            <View className="rounded-md border border-border bg-accent p-3" aria-live="polite">
-              <Text className="text-sm">
-                {t('location.outside')}
-              </Text>
-            </View>
           )}
         </>
       )}

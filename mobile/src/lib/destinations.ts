@@ -1,13 +1,15 @@
 // Faculty buildings of UM and UL, geocoded from the GURS address register.
 // Same points as COLLEGES in ml/poland.py. A geocoded search comes later.
+export type City = 'Maribor' | 'Ljubljana';
 export type Destination = { label: string; latitude: number; longitude: number };
 
 /** The city a destination from the list below is in. */
-export function destinationCity({ label }: Destination): string | null {
-  return Object.entries(DESTINATIONS).find(([, places]) => places.some((p) => p.label === label))?.[0] ?? null;
+export function destinationCity({ label }: Destination): City | null {
+  const cities = Object.keys(DESTINATIONS) as City[];
+  return cities.find((city) => DESTINATIONS[city].some((p) => p.label === label)) ?? null;
 }
 
-export const DESTINATIONS: Record<'Maribor' | 'Ljubljana', Destination[]> = {
+export const DESTINATIONS: Record<City, Destination[]> = {
   Maribor: [
     { label: 'FERI, Koroška cesta 46', latitude: 46.562063, longitude: 15.623446 },
     { label: 'FS, FGPA, FKKT, Smetanova ulica 17', latitude: 46.561018, longitude: 15.633451 },

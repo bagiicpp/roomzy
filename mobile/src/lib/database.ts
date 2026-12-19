@@ -178,10 +178,10 @@ type PreferencesRow = {
   weight_amenities: number | null;
 };
 
-/** The single preferences profile; everything unset if never saved. */
-export async function getPreferences(db: SQLiteDatabase): Promise<Preferences> {
-  const row = await db.getFirstAsync<PreferencesRow>('SELECT * FROM preferences WHERE id = 1');
-  const amenities = await db.getAllAsync<{ code: AmenityCode }>(
+/** The single preferences profile; everything unset if never saved. Synchronous, so a screen can open filled in. */
+export function getPreferences(db: SQLiteDatabase): Preferences {
+  const row = db.getFirstSync<PreferencesRow>('SELECT * FROM preferences WHERE id = 1');
+  const amenities = db.getAllSync<{ code: AmenityCode }>(
     `SELECT a.code FROM preferred_amenity p JOIN amenity a ON a.id = p.amenity_id
      WHERE p.preferences_id = 1`,
   );

@@ -1,17 +1,22 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import { Trash2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AnalysisView } from '@/components/analysis-view';
-import { ModelImportance } from '@/components/model-importance';
+import { Dialog } from '@/components/dialog';
+import { ResultScreen } from '@/components/result-screen';
 import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { Waiting } from '@/components/waiting';
+import { SlowNotice } from '@/components/waiting';
 import { analyze, failureOf, type Failure } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
 import { t } from '@/lib/i18n';
+import { usePaint } from '@/lib/paint';
 import type { Preferences } from '@/lib/preferences';
+import { getOrigin } from '@/lib/result';
 import { deleteApartment, loadSaved, replaceAnalysis, type SavedApartment } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 
@@ -19,29 +24,52 @@ export default function Apartment() {
   const db = useSQLiteContext();
   const router = useRouter();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
+  const paint = usePaint(id);
   const [saved, setSaved] = useState<SavedApartment | null>(null);
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState<Failure | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Reload on focus: preferences may have changed since this screen was last shown.
   useFocusEffect(
     useCallback(() => {
-      Promise.all([loadSaved(db, id), getPreferences(db)]).then(([s, p]) => {
+      loadSaved(db, id).then((s) => {
         setSaved(s);
-        setPreferences(p);
+        setPreferences(getPreferences(db));
       });
     }, [db, id]),
   );
 
-  if (!saved) return null;
+  const origin = getOrigin(id);
+  if (!saved) {
+    // The tapped card stays in place until its Analysis is read, then grows.
+    return (
+      <View className="flex-1 bg-background">
+        {origin && (
+          <View
+            style={{
+              position: 'absolute',
+              left: origin.x,
+              top: origin.y,
+              width: origin.width,
+              height: origin.height,
+              borderRadius: 20,
+              backgroundColor: paint.own.color,
+            }}
+          />
+        )}
+      </View>
+    );
+  }
 
   async function reanalyze() {
     if (loading) return;
     setFailed(null);
     setLoading(true);
     try {
-      const preferences = await getPreferences(db);
+      const preferences = getPreferences(db);
       const preferencesRevision = await getPreferencesRevision(db);
       const analysis = await analyze({ apartment: saved!.apartment, preferences });
       await replaceAnalysis(db, id, analysis, preferencesRevision); // the stored Analysis stays if analyze failed
@@ -53,18 +81,15 @@ export default function Apartment() {
     }
   }
 
-  function confirmDelete() {
-    Alert.alert(t('apartment.deleteTitle'), t('apartment.deleteBody'), [
-      { text: t('apartment.cancel'), style: 'cancel' },
-      {
-        text: t('apartment.delete'),
-        style: 'destructive',
-        onPress: async () => {
-          await deleteApartment(db, id);
-          router.back();
-        },
-      },
-    ]);
+  async function remove() {
+    setDeleting(true);
+    try {
+      await deleteApartment(db, id);
+      setConfirming(false);
+      router.back();
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const { location, estimateUnavailableReason } = saved.analysis;
@@ -79,18 +104,19 @@ export default function Apartment() {
           {t(`apartment.reanalyzeFailed.${failed}`)}
         </Text>
       )}
-      <Button variant={saved.outdated || incomplete ? 'default' : 'outline'} onPress={reanalyze} disabled={loading}>
+      <Button variant={saved.outdated || incomplete ? 'default' : 'outline'} onPress={reanalyze} loading={loading}>
         <Text>{t('apartment.reanalyze')}</Text>
       </Button>
-      {loading && <Waiting label={t('common.analyzing')} />}
+      {loading && <SlowNotice />}
     </>
   );
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
-      <Text variant="h1" className="font-display text-3xl">
-        {saved.locationLabel}
-      </Text>
+    <ResultScreen
+      label={saved.locationLabel}
+      paint={paint.own}
+      suitability={saved.analysis.suitability}
+      origin={origin}>
       {(saved.outdated || incomplete) && (
         <View className={cn('gap-3 rounded-xl border p-4', saved.outdated ? 'border-destructive' : 'border-border')}>
           {saved.outdated && <Text className="text-destructive">{t('common.outdated')}</Text>}
@@ -103,12 +129,26 @@ export default function Apartment() {
         apartment={saved.apartment}
         analysis={saved.analysis}
         preferences={saved.outdated ? null : preferences}
+        paint={paint}
+        animate={false}
       />
-      {saved.analysis.explanation && <ModelImportance />}
       {!saved.outdated && !incomplete && reanalyzeControls}
-      <Button variant="outline" onPress={confirmDelete}>
+      <Button variant="outline" onPress={() => setConfirming(true)}>
         <Text>{t('apartment.delete')}</Text>
       </Button>
-    </ScrollView>
+      <Dialog
+        open={confirming}
+        title={t('apartment.deleteTitle')}
+        body={t('apartment.deleteBody', { label: saved.locationLabel })}
+        onClose={() => !deleting && setConfirming(false)}>
+        <Button variant="outline" className="flex-1" disabled={deleting} onPress={() => setConfirming(false)}>
+          <Text>{t('common.cancel')}</Text>
+        </Button>
+        <Button variant="destructive" className="flex-1" loading={deleting} onPress={remove}>
+          <Icon as={Trash2} size={18} />
+          <Text>{t('apartment.delete')}</Text>
+        </Button>
+      </Dialog>
+    </ResultScreen>
   );
 }
