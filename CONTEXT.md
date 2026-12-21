@@ -38,6 +38,7 @@ Members: `bagiicpp`, `JovanObr`.
 | 8 | ML ownership: `JovanObr` owns production training and artifact, location features and prediction intervals; `bagiicpp` owns per-prediction explanation, building features and a second model family. | Equal ML split per decision 4. |
 | 9 | The backend computes the whole Analysis (estimated rent, suitability score, location results) from one `POST /analyze` carrying the apartment and preferences. | One tested implementation; an Analysis stays one snapshot. |
 | 10 | Backend is hosted on Render; `bagiicpp` owns the deploy. | Phone must reach the backend for the demo; balances load. |
+| 14 | Nearby services fall back to a stored OpenStreetMap extract for Maribor and Ljubljana (`backend/services.json`) when Overpass fails (closes the #59 question). Refresh it with `uv run python -m backend.services <overpass-url>`. | overpass-api.de is often at capacity; coverage is only two cities, so a stored extract removes the dependency. |
 
 ## Open questions
 

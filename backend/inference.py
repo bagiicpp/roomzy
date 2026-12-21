@@ -3,7 +3,7 @@
 The artifact (ml/README.md) is loaded once at startup from the ROOMZY_MODEL
 environment variable: a directory holding rent_model.joblib and
 rent_model.json, or a release download URL such as
-https://github.com/bagiicpp/roomzy/releases/download/model-pooled-2026-12-08
+https://github.com/bagiicpp/roomzy/releases/download/model-pooled-2026-12-14
 Unset means the repository's artifacts/ directory.
 """
 
