@@ -13,23 +13,32 @@ shrink to what is left of the budget, and once it is spent the remaining calls
 are skipped and reported as provider_unavailable. Not a hard cap: httpx applies
 a timeout per phase (connect, each read), so a provider that trickles its answer
 in slowly can run past it.
+
+Issue #59: when Overpass fails, nearby services in Maribor and Ljubljana come
+from a stored extract (services.json, written by `python -m backend.services`)
+instead. It is not cached, so Overpass is tried again on the next request.
 """
 
+import json
 import logging
 import os
 import time
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 
 import httpx
 
 from backend.cache import TTLCache, rounded
 from backend.geocode import USER_AGENT
+from backend.inference import covered_city
 from backend.schemas import LocationResults, NearbyService, TravelTime
 from ml.poland import distance_km
 
 ORS_KEY_ENV = "ORS_API_KEY"
 ORS_MATRIX_URL = "https://api.heigit.org/openrouteservice/v2/matrix/{profile}"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+EXTRACT_PATH = Path(__file__).parent / "services.json"
 TIMEOUT_SECONDS = 10.0  # one provider call
 BUDGET_SECONDS = 15.0  # all provider calls of one lookup, roughly
 CACHE_SECONDS = 24 * 3600
@@ -184,9 +193,13 @@ def nearby_services(
     http: httpx.Client, apartment: Point, deadline: float
 ) -> list[Service]:
     """Count and nearest place (straight line) per category, in CATEGORIES order."""
-    places = OVERPASS_CACHE.get_or_fetch(
-        rounded(apartment), lambda: fetch_places(http, apartment, deadline)
-    )
+    try:
+        places = OVERPASS_CACHE.get_or_fetch(
+            rounded(apartment), lambda: fetch_places(http, apartment, deadline)
+        )
+    except ProviderUnavailable:
+        logger.warning("Overpass unavailable, using the stored extract", exc_info=True)
+        places = stored_places(apartment)
     services = []
     for name in CATEGORIES:
         found = [p for c, p in places if c == name]
@@ -218,9 +231,30 @@ def fetch_places(
         raise ProviderUnavailable from error
 
 
-def overpass_query(apartment: Point) -> str:
+def stored_places(apartment: Point) -> list[tuple[str, Place]]:
+    """(category, place) within WALKING_RADIUS_M, from the extract of the city."""
+    city = covered_city(*apartment)
+    if city is None:
+        raise ProviderUnavailable("Overpass failed and there is no extract here")
+    return [
+        (c, Place(name, (lat, lon)))
+        for c, name, lat, lon in services_extract()["cities"][city]
+        if distance_km(*apartment, (lat, lon)) * 1000 <= WALKING_RADIUS_M
+    ]
+
+
+@cache
+def services_extract() -> dict:
+    return json.loads(EXTRACT_PATH.read_text(encoding="utf-8"))
+
+
+def overpass_query(
+    apartment: Point,
+    radius_m: int = WALKING_RADIUS_M,
+    timeout_seconds: float = TIMEOUT_SECONDS,
+) -> str:
     latitude, longitude = apartment
-    around = f"around:{WALKING_RADIUS_M},{latitude},{longitude}"
+    around = f"around:{radius_m},{latitude},{longitude}"
     filters = [
         f'shop~"^({"|".join(GROCERY_SHOPS)})$"',
         "amenity=pharmacy",
@@ -229,7 +263,7 @@ def overpass_query(apartment: Point) -> str:
         f'railway~"^({"|".join(RAIL_STOPS)})$"',
     ]
     union = "".join(f"nwr({around})[{f}];" for f in filters)
-    return f"[out:json][timeout:{int(TIMEOUT_SECONDS)}];({union});out center;"
+    return f"[out:json][timeout:{int(timeout_seconds)}];({union});out center;"
 
 
 def category(tags: dict) -> str | None:

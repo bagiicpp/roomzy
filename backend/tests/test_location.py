@@ -170,13 +170,60 @@ def unroutable(request):
     return httpx.Response(200, json={"durations": [[None]], "distances": [[None]]})
 
 
+CELJE = (46.2309, 15.2604)  # outside coverage, so not in the stored extract
+FAR_SHOP = ["grocery", "Far", 46.5800, 15.6385]  # about 2.2 km north
+
+
+@pytest.fixture
+def extract(monkeypatch):
+    """A small stored extract (#59) in place of backend/services.json."""
+    cities = {
+        "Maribor": [
+            ["grocery", "Spar", 46.5605, 15.6390],
+            FAR_SHOP,
+            ["transit_stop", None, 46.5600, 15.6386],
+        ],
+        "Ljubljana": [],
+    }
+    monkeypatch.setattr(location, "services_extract", lambda: {"cities": cities})
+
+
 @pytest.mark.parametrize("handler", [timing_out, failing, answering_html])
-def test_overpass_failure_leaves_travel_times(handler):
+def test_overpass_failure_falls_back_to_the_stored_extract(extract, handler):
     result = run(Providers(overpass=handler))
+
+    by_category = {s.category: s for s in result.nearby_services}
+    assert [(c, s.count, s.nearest_name) for c, s in by_category.items()] == [
+        ("grocery", 1, "Spar"),  # the far shop is outside the walking radius
+        ("transit_stop", 1, None),
+        ("pharmacy", 0, None),
+        ("gym", 0, None),
+    ]
+    assert by_category["grocery"].nearest_distance_m == 901.0
+    assert result.nearby_services_unavailable_reason is None
+    assert result.travel_times == TIMES
+
+
+def test_the_stored_extract_is_not_cached_so_overpass_is_tried_again(extract):
+    run(Providers(overpass=failing))
+    result = run(Providers())
+
+    assert result.nearby_services[0].count == 2  # Spar and Mercator, from Overpass
+
+
+@pytest.mark.parametrize("handler", [timing_out, failing, answering_html])
+def test_overpass_failure_outside_the_extract_leaves_travel_times(extract, handler):
+    http = httpx.Client(transport=httpx.MockTransport(Providers(overpass=handler)))
+    result = lookup(http, CELJE, FERI)
 
     assert result.nearby_services is None
     assert result.nearby_services_unavailable_reason == "provider_unavailable"
     assert result.travel_times == TIMES
+
+
+def test_stored_extract_has_places_of_every_category_in_both_cities():
+    for city, places in location.services_extract()["cities"].items():
+        assert {p[0] for p in places} == set(location.CATEGORIES), city
 
 
 def assert_services_without_distances(result):
