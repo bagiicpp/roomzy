@@ -42,6 +42,7 @@ Members: `bagiicpp`, `JovanObr`.
 | 12 | Students can fill in the apartment form from a listing picture, a screenshot or a camera photo; both ship whatever the recognition quality. Text recognition runs on our backend, which discards the picture; if it does not fit next to the API on Render's free plan, it gets its own free service. It only fills in the form: the student checks it, picks the location and starts the Analysis. Unread values stay empty. | Less typing; no outside service sees the picture, and a misread value never becomes an Analysis unseen. |
 | 13 | From a listing picture only the form's facts are kept: no picture, description or photos, and never as training data. One picture at a time, chosen by the student; no portal is named in the app. | Portals forbid copying listings into another product (`ml/data-sources.md`). |
 | 14 | Nearby services fall back to a stored OpenStreetMap extract for Maribor and Ljubljana (`backend/services.json`) when Overpass fails (closes the #59 question). Refresh it with `uv run python -m backend.services <overpass-url>`. | overpass-api.de is often at capacity; coverage is only two cities, so a stored extract removes the dependency. |
+| 15 | Address search uses the Photon service hosted by OpenRouteService, with the `ORS_API_KEY` the backend already has. | photon.komoot.io refuses connections from Render (#95); this returns nearly the same results in the same format. |
 
 ## Open questions
 
