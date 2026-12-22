@@ -12,6 +12,12 @@ _Avoid_: price, listing price
 The monthly rent the model predicts for an apartment from its characteristics; never derived from the asking rent.
 _Avoid_: predicted price, price prediction, valuation
 
+## Listing
+
+**Listing picture**:
+A screenshot or camera photo of one listing, used only to fill in the apartment form and never kept.
+_Avoid_: scan, import, upload
+
 ## Suitability
 
 **Preferences**:
@@ -25,6 +31,12 @@ _Avoid_: rating, apartment score, grade
 **Score component**:
 One criterion of the suitability score (affordability, size, location, amenities), each shown on its own.
 _Avoid_: factor, sub-score
+
+## App
+
+**Settings**:
+How the app looks and reads on this phone: its theme and language. Never part of an Analysis or a suitability score.
+_Avoid_: preferences, profile, account
 
 ## Results
 

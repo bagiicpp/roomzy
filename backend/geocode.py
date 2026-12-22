@@ -4,6 +4,8 @@ Photon is OSM-based and, unlike Nominatim, allows autocomplete. Proxying it
 here keeps the provider swappable in one place.
 """
 
+import logging
+
 import httpx
 
 from backend.cache import TTLCache
@@ -22,6 +24,8 @@ SLOVENIA_CENTRE = (46.15, 14.99)
 ATTRIBUTION = "(c) OpenStreetMap contributors"
 # Issue #39: Photon is a free, fair-use service; addresses rarely change.
 CACHE = TTLCache(ttl_seconds=7 * 24 * 3600)
+
+logger = logging.getLogger(__name__)
 
 
 class GeocoderUnavailable(Exception):
@@ -46,6 +50,7 @@ def fetch(http: httpx.Client, query: str) -> list[GeocodeResult]:
         response.raise_for_status()
         return [result(feature) for feature in response.json()["features"]]
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+        logger.warning("Photon unavailable", exc_info=True)
         raise GeocoderUnavailable from error
 
 
