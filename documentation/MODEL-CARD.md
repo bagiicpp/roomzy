@@ -1,6 +1,6 @@
 # Model Card: Roomzy rent model
 
-Version `pooled-2026-12-14`, trained 2026-12-14. Numbers come from [ml/data-sources.md](../ml/data-sources.md) and the artifact's `rent_model.json`. How to rebuild, publish and load it: [ml/README.md](../ml/README.md).
+Version `pooled-2026-12-22`, trained 2026-12-22. Numbers come from [ml/data-sources.md](../ml/data-sources.md) and the artifact's `rent_model.json`. How to rebuild, publish and load it: [ml/README.md](../ml/README.md).
 
 `render.yaml` points the deployed backend at this version (#32). The previous one, `pooled-2026-12-08`, scores the same on point estimates but has no likely range.
 

@@ -7,7 +7,7 @@ services:
     envVars:
       # Release holding rent_model.joblib, rent_interval.joblib and rent_model.json (ml/README.md).
       - key: ROOMZY_MODEL
-        value: https://github.com/bagiicpp/roomzy/releases/download/model-pooled-2026-12-14
+        value: https://github.com/bagiicpp/roomzy/releases/download/model-pooled-2026-12-22
       # Secret: set in the Render dashboard, never in Git.
       - key: ORS_API_KEY
         sync: false
