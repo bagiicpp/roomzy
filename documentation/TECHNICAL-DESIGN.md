@@ -29,7 +29,7 @@ The app collects input, presents results and stores preferences, saved apartment
 | API | Python, FastAPI, httpx |
 | ML | scikit-learn (gradient boosting), SHAP for explanations, pandas |
 | Storage | SQLite on the device (`expo-sqlite`) |
-| Address search | Photon (OpenStreetMap data) |
+| Address search | Photon, hosted by OpenRouteService (OpenStreetMap data) |
 | Nearby services | Overpass (OpenStreetMap data) |
 | Travel times | OpenRouteService: walking and cycling |
 | Hosting | Render, built from the `Dockerfile` (decision 10) |
@@ -95,7 +95,7 @@ Values in between are linear. A component without its preference or data is unav
 - Input is validated in the app and by the backend's schemas.
 - Model artifacts are Python pickles, so they are loaded only from the team's own releases.
 - Saved data stays on the device until the student deletes it or the app; there is no backup.
-- The coordinates of the apartment and destination go to OpenRouteService and those of the apartment to Overpass; address searches go to Photon.
+- The coordinates of the apartment and destination go to OpenRouteService and those of the apartment to Overpass; address searches go to the Photon service OpenRouteService hosts.
 - The OpenRouteService key is a secret in Render and never reaches the app.
 
 Automated tests cover invalid input, an unavailable model, failing and slow providers, caching, rate limits, scoring and the ML code. The deployed system is checked as described in [E2E-CHECK.md](E2E-CHECK.md).

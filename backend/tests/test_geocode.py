@@ -5,9 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import geocode
-from backend.geocode import ATTRIBUTION, USER_AGENT
+from backend.geocode import ATTRIBUTION, ORS_KEY_ENV, USER_AGENT
 from backend.location import client as location_client  # conftest patches the module
 from backend.main import app
+from backend.tests.test_location import ors_key  # noqa: F401 (autouse fixture)
 
 FERI = {
     "type": "Feature",
@@ -71,6 +72,7 @@ def test_geocode_returns_label_coordinates_and_city(photon_requests):
             "city": None,
         },
     ]
+    assert photon_requests[0].headers["Authorization"] == "test-key"
     params = photon_requests[0].url.params
     assert params["q"] == "Koroška 46"
     assert (params["lat"], params["lon"]) == ("46.15", "14.99")  # Slovenia
@@ -110,6 +112,15 @@ def test_geocode_is_explicitly_unavailable_when_photon_fails(handler):
 
     assert response.status_code == 503
     assert response.json() == {"detail": "geocoder_unavailable"}
+
+
+def test_geocode_is_explicitly_unavailable_without_a_key(monkeypatch, photon_requests):
+    monkeypatch.delenv(ORS_KEY_ENV)
+    with client_with_photon(answering([FERI], photon_requests)) as client:
+        response = client.get("/geocode", params={"q": "FERI"})
+
+    assert response.status_code == 503
+    assert photon_requests == []
 
 
 def test_geocode_needs_a_query():

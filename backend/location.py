@@ -30,12 +30,11 @@ from pathlib import Path
 import httpx
 
 from backend.cache import TTLCache, rounded
-from backend.geocode import USER_AGENT
+from backend.geocode import ORS_KEY_ENV, USER_AGENT
 from backend.inference import covered_city
 from backend.schemas import LocationResults, NearbyService, TravelTime
 from ml.poland import distance_km
 
-ORS_KEY_ENV = "ORS_API_KEY"
 ORS_MATRIX_URL = "https://api.heigit.org/openrouteservice/v2/matrix/{profile}"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 EXTRACT_PATH = Path(__file__).parent / "services.json"

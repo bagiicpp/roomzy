@@ -78,7 +78,7 @@ uv run pytest                              # run the tests
 
 Provider answers (Photon, Overpass, OpenRouteService) are cached in memory, `POST /analyze` spends about 15 s at most on them, and each client may send 10 analyses and 60 address searches a minute (429 above that). OpenRouteService's free matrix quota, 500 requests a day, is the tightest limit: one Analysis uses up to two.
 
-Travel times need a free [OpenRouteService](https://openrouteservice.org/dev/#/signup) key in the `ORS_API_KEY` environment variable; without it `POST /analyze` reports them as `provider_unavailable`.
+Address search and travel times need a free [OpenRouteService](https://openrouteservice.org/dev/#/signup) key in the `ORS_API_KEY` environment variable; without it `GET /geocode` answers 503 and `POST /analyze` reports travel times as `provider_unavailable`.
 
 ### Deployment
 
