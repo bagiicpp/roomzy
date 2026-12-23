@@ -48,7 +48,7 @@ DEFAULT_URL = "http://127.0.0.1:8001"
 
 # --- Reading the text --------------------------------------------------------
 
-NUMBER = r"\d{1,3}(?:[.\s]\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?"
+NUMBER = r"\d{1,3}(?:[. \u00a0]\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?"  # never across lines
 RENT = re.compile(rf"(?:€|EUR)\s*({NUMBER})|({NUMBER})\s*(?:€|EUR)", re.IGNORECASE)
 SIZE = re.compile(rf"({NUMBER})\s*m\s*(?:2|²|\^2)(?!\d)", re.IGNORECASE)
 ROOMS = re.compile(r"(\d(?:[.,]5)?)\s*-?\s*(?:sobn|room)", re.IGNORECASE)
@@ -62,7 +62,7 @@ SIZE_RANGE_M2 = (8, 300)
 
 def number(text: str) -> float:
     """'1.200', '1 200,50', '45,5' or '45.5' as a float."""
-    text = text.replace(" ", "")
+    text = text.replace(" ", "").replace("\u00a0", "")
     if re.fullmatch(r"\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?", text):
         text = text.replace(".", "")
     return float(text.replace(",", "."))

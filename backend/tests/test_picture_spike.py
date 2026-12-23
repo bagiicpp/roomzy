@@ -43,6 +43,15 @@ def test_implausible_amounts_are_left_empty():
     assert form_values("Varščina 20 € | shramba 2 m2")["size_m2"] is None
 
 
+def test_numbers_never_join_across_lines():
+    # A house number at a line's end and the rent on the next line.
+    assert form_values("Koroška cesta 46\n650 €")["asking_rent_eur"] == 650
+
+
+def test_non_breaking_space_in_thousands():
+    assert form_values("1\u00a0200 €")["asking_rent_eur"] == 1200
+
+
 def test_room_words():
     assert form_values("Garsonjera v centru")["rooms"] == 1
     assert form_values("EUR 550, 2 rooms")["rooms"] == 2
