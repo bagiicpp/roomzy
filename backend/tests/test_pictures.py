@@ -370,7 +370,7 @@ def test_failure_or_time_out_frees_the_reader(client, monkeypatch, tmp_path, scr
 def test_one_thread(monkeypatch, tmp_path):
     fake_tesseract(monkeypatch, tmp_path, 'cat >/dev/null; echo "$OMP_THREAD_LIMIT $*"')
 
-    assert asyncio.run(pictures.tesseract(b"x")) == "1 stdin stdout -l slv+eng\n"
+    assert asyncio.run(pictures.tesseract(b"x")) == "1 stdin stdout -l slv\n"
 
 
 @posix
