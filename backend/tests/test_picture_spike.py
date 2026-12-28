@@ -1,10 +1,12 @@
 """Issue #89: the picture spike's reading and scoring, without Tesseract."""
 
+import io
+
 import pytest
 from fastapi.testclient import TestClient
 
 from backend import picture_spike
-from backend.picture_spike import form_values, number, outcome, report
+from backend.picture_spike import form_values, measure, number, outcome, report, shrink
 
 LISTING = """Oddam 2,5-sobno stanovanje
 Koroška cesta 46, Maribor
@@ -99,3 +101,39 @@ def test_report_has_totals_only():
     text = report([result])
     assert "| photo | 1 | size_m2 | 0 | 1 | 0 |" in text
     assert "max 80 MB" in text
+
+
+def test_a_failed_picture_does_not_stop_the_run(monkeypatch, tmp_path):
+    def read(picture):
+        if picture == b"bad":
+            raise RuntimeError("tesseract exited with -9")
+        return LISTING, 61.0
+
+    monkeypatch.setattr(picture_spike, "tesseract", read)
+    monkeypatch.setattr(picture_spike, "shrink", lambda picture, max_side: picture)
+    monkeypatch.setattr(
+        picture_spike.httpx, "Client", lambda **_: TestClient(picture_spike.app)
+    )
+    (tmp_path / "bad.jpg").write_bytes(b"bad")
+    (tmp_path / "good.jpg").write_bytes(b"good")
+    answers = tmp_path / "answers.csv"
+    header = "file,kind,asking_rent_eur,size_m2,rooms,address\n"
+
+    answers.write_text(header + "bad.jpg,photo,1200,45.5,2.5,\n")
+    assert "1 of 1" in measure(tmp_path, answers, "", [1600])
+
+    answers.write_text(
+        header + "bad.jpg,photo,1200,45.5,2.5,\ngood.jpg,photo,1200,45.5,2.5,\n"
+    )
+    text = measure(tmp_path, answers, "", [1600])
+    assert "1 of 2" in text
+    assert "| photo | 1 | asking_rent_eur | 1 | 0 | 0 |" in text
+
+
+def test_shrink_turns_phone_photos_upright():
+    Image = pytest.importorskip("PIL.Image")  # the pictures group, not in CI
+    exif = Image.Exif()
+    exif[0x0112] = 6  # stored sideways
+    sideways = io.BytesIO()
+    Image.new("RGB", (400, 300)).save(sideways, "JPEG", exif=exif)
+    assert Image.open(io.BytesIO(shrink(sideways.getvalue(), 200))).size == (150, 200)

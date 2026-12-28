@@ -32,12 +32,14 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
 from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 
 LANGUAGES = "eng+slv"
 TESSERACT_TIMEOUT_SECONDS = 60  # #89 moves reading out of the API above 30 s
@@ -102,13 +104,17 @@ def tesseract(picture: bytes) -> tuple[str, float | None]:
         source.write_bytes(picture)
         command = ["tesseract", str(source), str(output), "-l", LANGUAGES]
         process = subprocess.Popen(command, stderr=subprocess.DEVNULL)
+        # os.wait4 has no timeout of its own.
+        timer = threading.Timer(TESSERACT_TIMEOUT_SECONDS, process.kill)
+        timer.start()
         if hasattr(os, "wait4"):  # Linux, as on Render: per-process peak memory
             _, status, usage = os.wait4(process.pid, 0)
             process.returncode = os.waitstatus_to_exitcode(status)
             peak_mb = usage.ru_maxrss / 1024  # KB on Linux
         else:
-            process.wait(TESSERACT_TIMEOUT_SECONDS)
+            process.wait()
             peak_mb = None
+        timer.cancel()
         if process.returncode != 0:
             raise RuntimeError(f"tesseract exited with {process.returncode}")
         return output.with_suffix(".txt").read_text(encoding="utf-8"), peak_mb
@@ -132,7 +138,8 @@ async def read(request: Request, address: str = "") -> dict:
         raise HTTPException(400, "send the picture as the request body")
     started = time.perf_counter()
     try:
-        text, peak_mb = tesseract(picture)
+        # In a thread, so /health keeps answering meanwhile.
+        text, peak_mb = await run_in_threadpool(tesseract, picture)
     except RuntimeError as error:
         raise HTTPException(422, str(error)) from error
     seconds = time.perf_counter() - started
@@ -160,9 +167,10 @@ def outcome(expected: str, read: float | None, field: str) -> str:
 
 def shrink(picture: bytes, max_side: int) -> bytes:
     """The picture with its longest side at most max_side, as a JPEG like the phone sends."""
-    from PIL import Image  # only in the pictures dependency group
+    from PIL import Image, ImageOps  # only in the pictures dependency group
 
-    image = Image.open(io.BytesIO(picture)).convert("RGB")
+    # Phones store portrait photos sideways with an EXIF tag, which the JPEG below drops.
+    image = ImageOps.exif_transpose(Image.open(io.BytesIO(picture))).convert("RGB")
     image.thumbnail((max_side, max_side))
     out = io.BytesIO()
     image.save(out, "JPEG", quality=80)
@@ -173,10 +181,17 @@ def report(results: list[dict]) -> str:
     """Markdown totals for #89: no file names, text or values."""
     lines = []
     for max_side in sorted({r["max_side"] for r in results}):
-        at_size = [r for r in results if r["max_side"] == max_side]
+        attempts = [r for r in results if r["max_side"] == max_side]
+        at_size = [r for r in attempts if "outcomes" in r]
         lines += [
             f"### Longest side {max_side} px",
             "",
+            f"Failed requests, not in the totals: {len(attempts) - len(at_size)} of {len(attempts)}",
+            "",
+        ]
+        if not at_size:
+            continue
+        lines += [
             "| Kind | n | Field | Right | Wrong | Empty |",
             "| --- | --- | --- | --- | --- | --- |",
         ]
@@ -230,10 +245,16 @@ def measure(
             original = (folder / row["file"]).read_bytes()
             for max_side in max_sides:
                 picture = shrink(original, max_side)
-                response = http.post(
-                    "/read", content=picture, params={"address": row["address"]}
-                )
-                response.raise_for_status()
+                try:
+                    response = http.post(
+                        "/read", content=picture, params={"address": row["address"]}
+                    )
+                    response.raise_for_status()
+                except httpx.HTTPError as error:
+                    # Only the type: the message holds the address.
+                    print(f"failed: {type(error).__name__}", file=sys.stderr)
+                    results.append({"kind": row["kind"], "max_side": max_side})
+                    continue
                 answer = response.json()
                 outcomes = {f: outcome(row[f], answer["values"][f], f) for f in FIELDS}
                 if row["address"]:
