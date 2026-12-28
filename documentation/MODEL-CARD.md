@@ -39,7 +39,7 @@ Not known to the model: condition, furnishing, energy efficiency, heating, view,
 
 ## Performance
 
-**On 60 Slovenian validation listings** (30 per city, nepremicnine.net, seen November and December 2026), never used for training or for choosing settings:
+**On 60 Slovenian validation listings** (30 per city, nepremicnine.net, seen November and December 2026), never used for training or for tuning settings (the pooled setup was chosen partly on the first 30, decision 6):
 
 | | n | Model MAE | Model MAPE | Baseline MAE (city median × size) |
 | --- | --- | --- | --- | --- |

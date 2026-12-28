@@ -12,6 +12,8 @@ The application uses a custom-trained machine learning model to estimate rental 
 - **Apartment Scoring** — Rate apartments from 0–10 based on affordability, location, size, and amenities.
 - **Location Analysis** — Evaluate proximity to universities, public transport, grocery stores, and other essential services.
 - **Apartment Comparison** — Save and compare multiple rental listings.
+- **Fill In from a Picture** — Fill in the apartment form from a screenshot or a photo of a listing, then check the values.
+- **English and Slovenian, Light and Dark** — Follow the phone, or choose in Settings.
 - **Model Explainability** — Understand which factors influence predicted rental prices.
 
 ## Tech Stack
@@ -19,6 +21,7 @@ The application uses a custom-trained machine learning model to estimate rental 
 - **Mobile:** React Native, Expo, TypeScript
 - **Backend:** Python, FastAPI
 - **Machine Learning:** scikit-learn, SHAP
+- **Text recognition:** Tesseract
 - **Database:** SQLite
 - **Maps & Geolocation:** OpenStreetMap APIs
 
@@ -46,7 +49,7 @@ These documents describe the first version as built; the wireframes are the init
 
 ## Design
 
-Warm, calm and precise. **Fraunces** gives the numbers that matter (rent, suitability score) a confident editorial voice; **Geist** keeps everything else quiet and legible. Terracotta (`#B4532F`) is reserved for actions; status colours only ever describe a result.
+The app has the "Painted beehives" look (#72), set in Familjen Grotesk. It replaced the first design, kept below: warm, calm and precise, with **Fraunces** for the numbers that matter (rent, suitability score), **Geist** for everything else and terracotta (`#B4532F`) for actions.
 
 ### Foundations: colour, typography, spacing
 
@@ -76,7 +79,9 @@ uv run uvicorn backend.main:app --reload   # serve the API at http://127.0.0.1:8
 uv run pytest                              # run the tests
 ```
 
-Provider answers (Photon, Overpass, OpenRouteService) are cached in memory, `POST /analyze` spends about 15 s at most on them, and each client may send 10 analyses and 60 address searches a minute (429 above that). OpenRouteService's free matrix quota, 500 requests a day, is the tightest limit: one Analysis uses up to two.
+Reading listing pictures needs [Tesseract](https://tesseract-ocr.github.io/) with the Slovenian model (`slv`) on the `PATH`; without it `POST /listing-picture` answers 503. The `Dockerfile` installs it.
+
+Provider answers (Photon, Overpass, OpenRouteService) are cached in memory, `POST /analyze` spends about 15 s at most on them, and each client may send 10 analyses, 60 address searches and 6 listing pictures a minute (429 above that). When Overpass fails, nearby services come from a stored OpenStreetMap extract of the two cities (`backend/services.json`). OpenRouteService's free matrix quota, 500 requests a day, is the tightest limit: one Analysis uses up to two.
 
 Address search and travel times need a free [OpenRouteService](https://openrouteservice.org/dev/#/signup) key in the `ORS_API_KEY` environment variable; without it `GET /geocode` answers 503 and `POST /analyze` reports travel times as `provider_unavailable`.
 

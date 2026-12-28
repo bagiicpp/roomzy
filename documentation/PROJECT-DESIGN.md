@@ -1,6 +1,6 @@
 # Roomzy: Project Design
 
-Describes the first version as built (2026-12-15). Decisions and their reasons are in [CONTEXT.md](../CONTEXT.md), terms in [GLOSSARY.md](../GLOSSARY.md).
+Describes the first version as built (2026-12-28). Decisions and their reasons are in [CONTEXT.md](../CONTEXT.md), terms in [GLOSSARY.md](../GLOSSARY.md).
 
 ## Problem and intended users
 
@@ -14,25 +14,27 @@ The primary user is a student seeking an apartment near a university or another 
 
 The first version follows one complete journey: set preferences, enter an apartment, get its Analysis, save it, and compare it with another apartment.
 
-- Students enter apartment details by hand. Listings are not imported.
+- Students type apartment details, or fill most of them in from a listing picture and check them. Listings are not imported from a link or a portal.
 - Coverage is Maribor and Ljubljana. Elsewhere there is no estimated rent; the rest of the Analysis still works.
 - Rent is EUR per month, excluding utilities and deposits.
-- Preferences and saved apartments stay on the device. There are no accounts and no synchronization.
+- Preferences, Settings and saved apartments stay on the device. There are no accounts and no synchronization.
 - The backend computes the whole Analysis in one request. Model training runs separately.
-- The app is available in English and Slovenian.
+- The app is available in English and Slovenian, in a light and a dark theme.
 
 ## Main functionality
 
 | Feature | Behavior |
 | --- | --- |
-| Preferences | Budget, target size, destination, desired amenities and the weight of each score component. All optional. |
+| Preferences | Budget, target size, destination, desired amenities and the weight of each score component. All optional. They have their own tab; the first launch shows them on a welcome screen that can be skipped. |
 | Apartment entry | Asking rent, size, rooms and location are required. Floor, building floors, year built, balcony and lift are optional and can stay unknown. Furnished and parking can be ticked. |
+| Fill in from a picture | A screenshot or a camera photo of one listing fills the empty fields of the form. The student checks them, picks the location and starts the Analysis. |
 | Estimated rent | A rent from the ML model with its likely range and model version, or the reason there is none. |
 | Explanation | How much size, rooms, floor, building age, balcony and lift, and location moved this estimate. Model-wide importance is shown separately. |
 | Suitability score | 0 to 10 from affordability, location, size and amenities, each shown with its weight. |
 | Location results | Walking and cycling time to the destination; groceries, transit stops, pharmacies and gyms within 1 km, with the walking distance to the nearest. |
 | Saved apartments | Stored on the device with their latest Analysis, readable offline. Marked outdated when preferences change, and can be re-analyzed or deleted. |
 | Compare | Two saved apartments side by side on the same criteria. |
+| Settings | Theme (light or dark) and language (English or Slovenian), each following the phone until the student chooses. Never part of an Analysis. |
 
 ## Estimated rent and suitability are separate
 
@@ -46,6 +48,8 @@ The suitability score answers: "How well does this apartment match this student'
 - Saved apartments are readable without a connection; a new Analysis needs one.
 - Requests are validated in the app and again on the server.
 - Missing data is shown as unavailable with a reason, never as zero, and is never invented.
-- Only the inputs needed for the analysis are sent. The student's live location is not used.
+- Only the inputs needed for the analysis are sent, and a listing picture only when the student chooses one. The student's live location is not used.
+- A listing picture and its text are not kept; only the form values are (decision 13).
+- Nothing read from a picture is guessed: what can't be read stays empty. How well pictures are read has not been measured yet (#89, #93).
 
 See [user scenarios](USER-SCENARIOS.md), [wireframes](PROTOTYPE.md), [technical design](TECHNICAL-DESIGN.md) and the [model card](MODEL-CARD.md).
