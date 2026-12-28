@@ -19,7 +19,8 @@ from PIL import Image
 
 from backend.schemas import ListingPictureValues
 
-LANGUAGES = "slv"  # its model also reads English; adding "eng" costs up to two thirds more time
+# Its model also reads English; adding "eng" costs up to two thirds more time.
+LANGUAGES = "slv"
 TIMEOUT_SECONDS = 30
 # The phone sends at most 1600 px on the longest side. Above this a small file
 # could decompress to more memory than Render's 512 MB leaves.
