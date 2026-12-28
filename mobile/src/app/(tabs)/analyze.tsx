@@ -1,27 +1,36 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import { Image as ImageIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Choice } from '@/components/choice';
 import { LocationPicker } from '@/components/location-picker';
+import { FromPicture, PictureFill } from '@/components/picture-fill';
 import { Footer, Group, Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { Stepper } from '@/components/stepper';
 import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { SlowNotice } from '@/components/waiting';
 import {
+  BUILDING_FLOORS,
+  editForm,
   EMPTY_FORM,
+  FLOOR,
   loadDraft,
+  mergePicture,
+  ROOMS,
   saveDraft,
   validateApartment,
   type ApartmentErrors,
   type ApartmentForm,
+  type PictureField,
 } from '@/lib/apartment';
-import { analyze, failureOf, type Failure } from '@/lib/api';
+import { analyze, failureOf, type Failure, type ListingPictureValues } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
 import { AMENITIES, type AmenityCode } from '@/lib/preferences';
 import { useI18n } from '@/lib/i18n';
@@ -41,17 +50,27 @@ export default function Analyze() {
 
 function AnalyzeForm() {
   const db = useSQLiteContext();
-  const { t } = useI18n();
+  const { t, decimal } = useI18n();
   const [form, setForm] = useState<ApartmentForm | null>(null);
   const [errors, setErrors] = useState<ApartmentErrors>({});
   const [formKey, setFormKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState<Failure | null>(null);
+  // Always the newest form, also for a picture answer that arrives seconds after it was asked for.
+  const latest = useRef<ApartmentForm>(EMPTY_FORM);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const tops = useRef<Partial<Record<keyof ApartmentErrors | 'basics' | 'details', number>>>({});
 
+  function change(next: (current: ApartmentForm) => ApartmentForm) {
+    latest.current = next(latest.current);
+    setForm(latest.current);
+  }
+
   useEffect(() => {
-    loadDraft().then(setForm);
+    loadDraft().then((draft) => {
+      latest.current = draft;
+      setForm(draft);
+    });
   }, []);
 
   // Autosave every change, so a failed analysis or an app restart loses nothing.
@@ -67,11 +86,25 @@ function AnalyzeForm() {
     { label: t('common.notSure'), value: undefined },
   ] as const;
 
-  const update = (patch: Partial<ApartmentForm>) => setForm({ ...form, ...patch });
+  const update = (patch: Partial<ApartmentForm>) => change((current) => editForm(current, patch));
   const setAmenity = (code: AmenityCode, value: boolean | undefined) => {
     const { [code]: _old, ...rest } = form.amenities;
     update({ amenities: value === undefined ? rest : { ...rest, [code]: value } });
   };
+  const mark = (field: PictureField) => form.fromPicture.includes(field) && <FromPicture />;
+  // An unticked box looks the same for "no" and "not sure", so the mark says which was read.
+  const amenityMark = (code: AmenityCode) =>
+    form.fromPicture.includes(code) && <FromPicture no={form.amenities[code] === false} />;
+
+  function fill(read: ListingPictureValues) {
+    let count = 0;
+    change((current) => {
+      const merged = mergePicture(current, read, decimal);
+      count = merged.filled.length;
+      return merged.form;
+    });
+    return count;
+  }
 
   async function submit() {
     if (loading) return;
@@ -101,6 +134,8 @@ function AnalyzeForm() {
         preferencesRevision,
       });
       router.push('/result');
+      // A picture still being read is dropped: this apartment is already analyzed.
+      setFormKey((key) => key + 1);
       // Clear the stored draft but keep the form in state, so going back still has the input.
       saveDraft(EMPTY_FORM);
     } catch (error) {
@@ -122,10 +157,15 @@ function AnalyzeForm() {
           {t('common.analyzeApartment')}
         </Text>
 
+        <PictureFill key={formKey} onRead={fill} />
+
         <View onLayout={(e) => (tops.current.location = e.nativeEvent.layout.y)}>
           <Group>
             <LocationPicker
               key={formKey}
+              query={form.addressSearch}
+              onQueryChange={(addressSearch) => update({ addressSearch })}
+              note={mark('address')}
               value={form.location}
               onChange={(location) => update({ location })}
               error={errors.location && t(...errors.location)}
@@ -145,6 +185,12 @@ function AnalyzeForm() {
                 onChangeText={(askingRent) => update({ askingRent })}
               />
               <Text variant="muted">{t('common.excludingUtilities')}</Text>
+              {mark('askingRent')}
+              {form.fromPicture.includes('askingRent') && (
+                <Text className="text-sm font-sans-semibold">
+                  {t(form.utilitiesIncluded ? 'picture.utilitiesIncluded' : 'picture.checkUtilities')}
+                </Text>
+              )}
               {errors.askingRent && <Text className="text-sm text-destructive">{t(...errors.askingRent)}</Text>}
             </View>
             <View className="gap-2" onLayout={(e) => (tops.current.sizeM2 = e.nativeEvent.layout.y)}>
@@ -156,16 +202,18 @@ function AnalyzeForm() {
                 value={form.sizeM2}
                 onChangeText={(sizeM2) => update({ sizeM2 })}
               />
+              {mark('sizeM2')}
               {errors.sizeM2 && <Text className="text-sm text-destructive">{t(...errors.sizeM2)}</Text>}
             </View>
-            <Stepper
-              label={t('common.rooms')}
-              value={form.rooms}
-              min={1}
-              max={10}
-              step={0.5}
-              onChange={(rooms) => update({ rooms: rooms! })}
-            />
+            <View className="gap-2">
+              <Stepper
+                label={t('common.rooms')}
+                value={form.rooms}
+                {...ROOMS}
+                onChange={(rooms) => update({ rooms: rooms! })}
+              />
+              {mark('rooms')}
+            </View>
           </Group>
         </View>
 
@@ -179,21 +227,23 @@ function AnalyzeForm() {
               <Stepper
                 label={t('common.floor')}
                 value={form.floor}
-                min={0}
-                max={50}
+                {...FLOOR}
                 optional
                 onChange={(floor) => update({ floor })}
               />
+              {mark('floor')}
               {errors.floor && <Text className="text-sm text-destructive">{t(...errors.floor)}</Text>}
             </View>
-            <Stepper
-              label={t('common.buildingFloors')}
-              value={form.buildingFloors}
-              min={1}
-              max={50}
-              optional
-              onChange={(buildingFloors) => update({ buildingFloors })}
-            />
+            <View className="gap-2">
+              <Stepper
+                label={t('common.buildingFloors')}
+                value={form.buildingFloors}
+                {...BUILDING_FLOORS}
+                optional
+                onChange={(buildingFloors) => update({ buildingFloors })}
+              />
+              {mark('buildingFloors')}
+            </View>
             <View className="gap-2" onLayout={(e) => (tops.current.yearBuilt = e.nativeEvent.layout.y)}>
               <Label nativeID="year">{t('common.yearBuilt')}</Label>
               <Input
@@ -204,6 +254,7 @@ function AnalyzeForm() {
                 value={form.yearBuilt}
                 onChangeText={(yearBuilt) => update({ yearBuilt })}
               />
+              {mark('yearBuilt')}
               {errors.yearBuilt && <Text className="text-sm text-destructive">{t(...errors.yearBuilt)}</Text>}
             </View>
             {AMENITIES.filter((a) => DETAIL_CODES.includes(a.code)).map(({ code }) => (
@@ -215,6 +266,7 @@ function AnalyzeForm() {
                   value={form.amenities[code]}
                   onChange={(value) => setAmenity(code, value)}
                 />
+                {mark(code)}
               </View>
             ))}
           </Group>
@@ -224,13 +276,15 @@ function AnalyzeForm() {
           <View className="gap-2">
             <Label>{t('common.amenities')}</Label>
             {AMENITIES.filter((a) => !DETAIL_CODES.includes(a.code)).map(({ code }) => (
-              <Choice
-                key={code}
-                role="checkbox"
-                label={t(`amenity.${code}`)}
-                selected={form.amenities[code] === true}
-                onPress={() => setAmenity(code, form.amenities[code] ? undefined : true)}
-              />
+              <View key={code} className="gap-2">
+                <Choice
+                  role="checkbox"
+                  label={t(`amenity.${code}`)}
+                  selected={form.amenities[code] === true}
+                  onPress={() => setAmenity(code, form.amenities[code] ? undefined : true)}
+                />
+                {amenityMark(code)}
+              </View>
             ))}
           </View>
         </Group>
@@ -238,7 +292,7 @@ function AnalyzeForm() {
         <Button
           variant="ghost"
           onPress={() => {
-            setForm(EMPTY_FORM);
+            change(() => EMPTY_FORM);
             setErrors({});
             setFormKey(formKey + 1);
           }}>
@@ -246,6 +300,12 @@ function AnalyzeForm() {
         </Button>
       </ScrollView>
       <Footer>
+        {form.fromPicture.length > 0 && (
+          <View className="flex-row items-center gap-2">
+            <Icon as={ImageIcon} size={18} />
+            <Text className="flex-1 text-sm font-sans-semibold">{t('picture.check')}</Text>
+          </View>
+        )}
         {loading && <SlowNotice />}
         {failed && (
           <Text className="text-sm text-destructive" role="alert">

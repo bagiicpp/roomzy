@@ -165,12 +165,26 @@ class ConnectionError extends Error {}
 export type Failure = 'connection' | 'server';
 export const failureOf = (error: unknown): Failure => (error instanceof ConnectionError ? 'connection' : 'server');
 
+/** The server answered with an error; `detail` is what its body says, if anything. */
+class HttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly detail: unknown,
+  ) {
+    super(message);
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!BASE_URL) throw new Error('EXPO_PUBLIC_API_URL is not set.');
   const res = await fetch(`${BASE_URL}${path}`, init).catch((error) => {
     throw new ConnectionError(String(error));
   });
-  if (!res.ok) throw new Error(`${init?.method ?? 'GET'} ${path} failed: ${res.status}`);
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => null))?.detail;
+    throw new HttpError(`${init?.method ?? 'GET'} ${path} failed: ${res.status}`, res.status, detail);
+  }
   return (await res.json()) as T;
 }
 
@@ -188,6 +202,26 @@ export function geocode(query: string): Promise<GeocodeResult[]> {
 
 export function getModel(): Promise<ModelInfo> {
   return request('/model');
+}
+
+/** `picture` is the bytes of a JPEG. */
+export function readListingPicture(picture: ArrayBuffer): Promise<ListingPictureValues> {
+  return request('/listing-picture', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: picture });
+}
+
+const PICTURE_ERRORS: readonly ListingPictureError[] = [
+  'picture_too_large',
+  'picture_not_accepted',
+  'nothing_read',
+  'reader_busy',
+  'reader_failed',
+  'rate_limited',
+];
+
+export function pictureFailureOf(error: unknown): ListingPictureError | Failure {
+  if (!(error instanceof HttpError)) return failureOf(error);
+  if (error.status === 429) return 'rate_limited';
+  return PICTURE_ERRORS.find((code) => code === error.detail) ?? 'server';
 }
 
 // Fixtures (illustrative values) so mobile can build before the backend lands.
