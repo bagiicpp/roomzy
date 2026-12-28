@@ -24,6 +24,7 @@ It prints one PASS/FAIL line per check and exits 1 if any fails. It sends 5 anal
 | Date | Deployed model | Result |
 | --- | --- | --- |
 | 2026-12-14 | pooled-2026-12-08 | 2 of 8 pass. See below. |
+| 2026-12-23 | pooled-2026-12-22 | 8 of 8 pass, including the likely range and geocode. |
 
 Run 2026-12-14, before this branch was merged:
 
@@ -33,6 +34,8 @@ Run 2026-12-14, before this branch was merged:
 - **geocode fails**: `/geocode` answers 503 `geocoder_unavailable`, so Photon calls fail from Render too.
 
 The provider failures may be caused by the free providers refusing Render's shared addresses or requests without an identifying User-Agent; not confirmed, Render's logs would tell.
+
+Run 2026-12-23, after Render deployed `main` again (#58), the model release with the likely range (#32, PR #94), the stored nearby-services fallback (#59) and address search through OpenRouteService's Photon (#95): all 8 checks pass.
 
 ## Journey checklist (on a phone)
 
