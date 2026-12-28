@@ -1,10 +1,10 @@
 # Roomzy: User Scenarios
 
-Describes the first version as built (2026-12-15).
+Describes the first version as built (2026-12-28).
 
 ## Actors and scope
 
-The primary actor is a student evaluating rental apartments. Supporting systems are the Roomzy backend with the rent model, and the location providers it calls (Photon, Overpass, OpenRouteService). A team member prepares training data and trains the model outside the application.
+The primary actor is a student evaluating rental apartments. Supporting systems are the Roomzy backend with the rent model and its text recognition, and the location providers it calls (Photon, Overpass, OpenRouteService). A team member prepares training data and trains the model outside the application.
 
 These key scenarios fulfil the assignment's scenario alternative to a use-case diagram. Scope is set in the [project design](PROJECT-DESIGN.md).
 
@@ -14,13 +14,13 @@ These key scenarios fulfil the assignment's scenario alternative to a use-case d
 
 **Precondition:** The application is open. No account is required.
 
-1. On first launch the preferences screen opens by itself; later the student opens it from Home.
-2. They enter any of: monthly budget, target size, destination, desired amenities. They may change how much each score component counts.
-3. They save and return to Home.
+1. On first launch a welcome screen with the preferences opens by itself; later the student opens the Preferences tab, also from the card on Home.
+2. They enter any of: monthly budget, target size, destination, desired amenities. On the tab they may also change how much each score component counts.
+3. They save. The welcome screen then closes to Home; the tab says the preferences are saved.
 
 **Result:** Preferences stay on the device and are used for later analyses.
 
-**Alternatives:** The first-launch screen can be skipped. Invalid values get a message at the field. A preference left empty makes its score component unavailable; the other components still count. Changing preferences marks saved Analyses as outdated.
+**Alternatives:** The welcome screen can be skipped. Invalid values get a message at the field. A preference left empty makes its score component unavailable; the other components still count. Changing preferences marks saved Analyses as outdated.
 
 ## UC-02: Analyze an apartment
 
@@ -30,7 +30,7 @@ These key scenarios fulfil the assignment's scenario alternative to a use-case d
 
 1. The student opens Analyze.
 2. They search for the address, pick a result and adjust the pin on the map if needed.
-3. They enter asking rent, size and rooms, and any details they know: floor, building floors, year built, balcony, lift, furnished, parking.
+3. They enter asking rent, size and rooms, and any details they know: floor, building floors, year built, balcony, lift, furnished, parking. Or they first fill in the form from a picture (UC-06) and check it.
 4. They submit the form.
 5. The result shows the asking rent, the estimated rent with its likely range, the difference, the explanation, the suitability score and the location results.
 
@@ -81,3 +81,30 @@ These key scenarios fulfil the assignment's scenario alternative to a use-case d
 **Result:** Both apartments are compared on the same criteria.
 
 **Alternatives:** With fewer than two saved apartments the screen says so and offers to analyze one. Missing values are shown as unavailable. Outdated Analyses are marked.
+
+## UC-06: Fill in the form from a listing picture
+
+**Goal:** Type less of what is already on the student's screen.
+
+**Precondition:** The Analyze form is open, the backend is reachable and the student has a screenshot of a listing, or the listing in front of the camera.
+
+1. The student chooses a screenshot or takes a photo.
+2. The app shrinks the picture and sends it to the backend, which reads it, returns form values and discards it.
+3. The values fill the empty fields only, each marked as read from the picture. An address goes into the address search.
+4. The student checks the values, corrects them, and picks the location from the search.
+5. They submit the form (UC-02).
+
+**Result:** The form is partly filled in. Nothing is analyzed until the student asks, and neither the picture nor its text is kept.
+
+**Alternatives:** What can't be read stays empty, and an amenity the listing doesn't mention stays unknown. The location is never chosen automatically. The app says whether the listing says the rent includes utilities, or asks the student to check that it excludes them. If the camera is refused, a screenshot can still be chosen. A picture that can't be used or read, a busy reader or a lost connection gets a message, and the form keeps its content. A second picture fills only the fields still empty. One picture is handled at a time.
+
+## UC-07: Change the theme or language
+
+**Goal:** Choose how Roomzy looks and reads on this phone.
+
+**Precondition:** The application is open.
+
+1. The student opens Settings with the gear on Home.
+2. They choose the theme (same as phone, light, dark) or the language (same as phone, English, Slovenian).
+
+**Result:** The app changes at once and keeps the choice on the phone. Settings are never part of an Analysis or a suitability score.

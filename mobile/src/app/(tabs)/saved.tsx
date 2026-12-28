@@ -9,11 +9,12 @@ import { EmptyState } from '@/components/empty-state';
 import { Footer, Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { t } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { listSaved, type SavedItem } from '@/lib/saved';
 
 export default function Saved() {
   const db = useSQLiteContext();
+  const { t } = useI18n();
   const [items, setItems] = useState<SavedItem[] | null>(null);
 
   useFocusEffect(

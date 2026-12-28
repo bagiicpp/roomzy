@@ -139,3 +139,5 @@ An Analysis stores the preferences **revision** it was made under, not a foreign
 - `base_rent_cents` plus all contributions equals `estimated_rent_cents`.
 - An Analysis is outdated when its `preferences_revision` differs from the current one.
 - The draft of the entry form and the model-wide feature importance are not part of this schema.
+- Settings (theme and language) are not either: they are in the app's key-value store (`expo-sqlite/kv-store`), like the draft.
+- A listing picture and its text are never stored. Only the values it filled in reach the draft and, if saved, the apartment.

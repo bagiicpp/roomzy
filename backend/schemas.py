@@ -8,8 +8,15 @@ Endpoints:
 - `POST /analyze`: AnalyzeRequest -> AnalyzeResponse (one whole Analysis)
 - `GET /geocode?q=...`: list[GeocodeResult]; 503 `geocoder_unavailable`
 - `GET /model`: ModelInfo; 503 `model_unavailable`
+- `POST /listing-picture`: one picture -> ListingPictureValues (#90)
 
-`/analyze` and `/geocode` answer 429 `rate_limited` with a Retry-After header
+`/listing-picture` takes the raw picture as the request body, with Content-Type
+`image/jpeg` or `image/png` and at most MAX_PICTURE_BYTES. It answers:
+- 413 `picture_too_large`, 415 `picture_not_accepted` (another format, or not a picture)
+- 422 `nothing_read`: a fine picture, but no form value was found in it
+- 503 `reader_busy` (another picture is being read), 503 `reader_failed` (also a time-out)
+
+`/analyze`, `/geocode` and `/listing-picture` answer 429 `rate_limited` with a Retry-After header
 (seconds) when one client sends too many requests (#39). The error body is
 FastAPI's `{"detail": "<code>"}`.
 """
@@ -29,6 +36,8 @@ ComponentUnavailableReason = Literal["preference_not_set", "data_unavailable"]
 ServiceCategory = Literal["grocery", "transit_stop", "pharmacy", "gym"]
 TravelTimesUnavailableReason = Literal["destination_not_set", "provider_unavailable"]
 NearbyServicesUnavailableReason = Literal["provider_unavailable"]
+
+MAX_PICTURE_BYTES = 3 * 1024 * 1024
 
 Latitude = Annotated[float, Field(ge=-90, le=90)]
 Longitude = Annotated[float, Field(ge=-180, le=180)]
@@ -159,3 +168,19 @@ class ModelInfo(Schema):
     version: str
     validation_mae_cents: int
     feature_importance: list[FeatureImportance]
+
+
+class ListingPictureValues(Schema):
+    # Form values read from a listing picture; null when not read, never guessed.
+    # At least one is set. The limits are those of Apartment.
+    address_text: str | None = None  # a search text, never a chosen location
+    asking_rent_cents: int | None = Field(default=None, gt=0)
+    # Whether the listing says the rent includes utilities; null when it doesn't say.
+    utilities_included: bool | None = None
+    size_m2: float | None = Field(default=None, gt=0)
+    rooms: float | None = Field(default=None, gt=0)
+    floor: int | None = None  # 0 is the ground floor
+    building_floors: int | None = Field(default=None, ge=1)
+    year_built: int | None = None
+    # Only amenities the listing mentions; a code left out is unknown.
+    amenities: dict[AmenityCode, bool] = {}

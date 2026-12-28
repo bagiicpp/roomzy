@@ -1,4 +1,19 @@
 import { DarkTheme, DefaultTheme, type Theme } from 'expo-router/react-navigation';
+import Storage from 'expo-sqlite/kv-store';
+import { colorScheme } from 'nativewind';
+
+export type ThemeChoice = 'system' | 'light' | 'dark';
+
+const STORAGE_KEY = 'theme';
+export const savedTheme = () => (Storage.getItemSync(STORAGE_KEY) as ThemeChoice | null) ?? 'system';
+
+export function setTheme(choice: ThemeChoice) {
+  Storage.setItemSync(STORAGE_KEY, choice);
+  colorScheme.set(choice);
+}
+
+// Before the first render. The phone's theme is what the app starts with anyway.
+if (savedTheme() !== 'system') colorScheme.set(savedTheme());
 
 const fonts: Theme['fonts'] = {
   regular: { fontFamily: 'FamiljenGrotesk_400Regular', fontWeight: 'normal' },

@@ -1,6 +1,6 @@
 # Roomzy: Screen Wireframes and Navigation
 
-Status: the initial prototype from November 2026, kept as the record of the first design. All values below are illustrative, not model outputs. The finished screens follow the [user scenarios](USER-SCENARIOS.md); the visual design is in [design/](design/).
+Status: the initial prototype from November 2026, kept as the record of the first design. All values below are illustrative, not model outputs. The finished screens follow the [user scenarios](USER-SCENARIOS.md); the first visual design is in [design/](design/).
 
 ## What changed in the built app
 
@@ -15,6 +15,8 @@ Status: the initial prototype from November 2026, kept as the record of the firs
 | Save without analysis; edit a saved apartment | Left out; a saved apartment can be re-analyzed or deleted |
 | Two apartments selected in Saved | Selected on the Compare screen |
 | Budget, size, destination and amenities in preferences | Also the weight of each score component, and a first-launch prompt |
+| Preferences opened from Home | Their own tab; Home has a gear for Settings (theme and language) |
+| Details typed by hand | Also filled in from a listing picture |
 
 ## Navigation
 

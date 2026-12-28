@@ -1,13 +1,16 @@
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 
-from backend import geocode, inference, location, ratelimit, scoring
+from backend import geocode, inference, location, pictures, ratelimit, scoring
 from backend.schemas import (
+    MAX_PICTURE_BYTES,
     AnalyzeRequest,
     AnalyzeResponse,
     GeocodeResult,
+    ListingPictureValues,
     ModelInfo,
 )
 
@@ -15,6 +18,8 @@ from backend.schemas import (
 # two OpenRouteService matrix calls); /geocode runs as the student types.
 ANALYZE_PER_MINUTE = 10
 GEOCODE_PER_MINUTE = 60
+# Reading one picture can take most of the CPU for a while (#91).
+PICTURE_PER_MINUTE = 6
 
 
 @asynccontextmanager
@@ -22,7 +27,9 @@ async def lifespan(app: FastAPI):
     app.state.limits = {
         "analyze": ratelimit.RateLimiter(ANALYZE_PER_MINUTE, 60),
         "geocode": ratelimit.RateLimiter(GEOCODE_PER_MINUTE, 60),
+        "picture": ratelimit.RateLimiter(PICTURE_PER_MINUTE, 60),
     }
+    app.state.reader = asyncio.Lock()  # one picture is read at a time
     app.state.rent_model = inference.load()
     with geocode.client() as http, location.client() as location_http:
         app.state.geocode_client = http
@@ -99,3 +106,48 @@ def geocode_address(
     # The contract's body is a bare list, so the OSM attribution rides along here.
     response.headers["X-Attribution"] = geocode.ATTRIBUTION
     return results
+
+
+async def picture_body(request: Request) -> bytes:
+    """The request body, given up on as soon as it is too large."""
+    too_large = HTTPException(status_code=413, detail="picture_too_large")
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_PICTURE_BYTES:
+        raise too_large
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_PICTURE_BYTES:
+            raise too_large
+    return bytes(body)
+
+
+@app.post("/listing-picture", dependencies=[limited("picture")])
+async def listing_picture(request: Request) -> ListingPictureValues:
+    """Reads the picture in the request body; it and its text are discarded."""
+    content_type = request.headers.get("content-type", "").split(";")[0]
+    content_type = content_type.strip().lower()
+    if content_type not in pictures.FORMATS:
+        raise HTTPException(status_code=415, detail="picture_not_accepted")
+    reader = request.app.state.reader
+    busy = HTTPException(status_code=503, detail="reader_busy")
+    if reader.locked():
+        raise busy
+    picture = await picture_body(request)
+    # Taken after the upload, so a slow one doesn't hold up everyone else.
+    if reader.locked():
+        raise busy
+    async with reader:
+        try:
+            pictures.check(picture, content_type)
+            values = pictures.values(await pictures.tesseract(picture))
+        except pictures.TooLarge:
+            raise HTTPException(status_code=413, detail="picture_too_large")
+        except pictures.NotAPicture:
+            raise HTTPException(status_code=415, detail="picture_not_accepted")
+        except Exception:  # noqa: BLE001
+            # Not logged: an exception's message could hold the text or a value.
+            raise HTTPException(status_code=503, detail="reader_failed") from None
+    if values is None:
+        raise HTTPException(status_code=422, detail="nothing_read")
+    return values

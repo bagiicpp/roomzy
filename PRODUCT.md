@@ -12,7 +12,7 @@ adaptive
 
 Students looking for a rental apartment near a university or another destination, in Maribor or Ljubljana.
 
-They mainly use Roomzy while browsing listings: a listing is open on another screen or app, they type its details in, and decide whether it is worth a message. Comparing two saved apartments before arranging viewings is a secondary use.
+They mainly use Roomzy while browsing listings: a listing is open on another screen or app, they type its details in or fill them in from a picture of it, and decide whether it is worth a message. Comparing two saved apartments before arranging viewings is a secondary use.
 
 ## Product Purpose
 
@@ -30,7 +30,8 @@ An estimate from a rent model the team trained itself, with the reasons behind e
 ## Operating Context
 
 - The journey: set preferences, enter an apartment, get its Analysis, save it, compare it with another.
-- Details are entered by hand from a listing. Listings are not imported.
+- Details are typed from a listing, or filled in from a listing picture (a screenshot or a camera photo) and checked by the student. Listings are not imported from a link or a portal.
+- Preferences have their own tab. Theme and language are Settings, on their own page, opened from Home.
 - A new Analysis needs a connection, and the first request after a quiet period can take about a minute. Saved apartments open offline.
 - Course project by two people. `bagiicpp` owns mobile.
 
@@ -38,17 +39,19 @@ An estimate from a rent model the team trained itself, with the reasons behind e
 
 - Estimated rent only in Maribor and Ljubljana. Elsewhere the rest of the Analysis still works.
 - Rent is EUR per month, excluding utilities and deposits.
-- Preferences and saved apartments stay on the device. No accounts, no synchronization.
+- Preferences, Settings and saved apartments stay on the device. No accounts, no synchronization.
+- A listing picture is sent to our backend, read there and discarded; only form values come back. It fills empty fields only, never chooses the location or starts an Analysis, and no portal is named in the app.
+- How well listing pictures are read has not been measured yet (#89, #93). Do not claim any accuracy.
 - Preferences are optional, so any score component can be missing.
 - Location providers can fail on their own; only their part is then unavailable.
-- The likely range is built, but the released model does not include it yet (#32).
+- The released model includes the likely range (`pooled-2026-12-22`, #32).
 - Built with Expo, Expo Router, NativeWind and React Native Reusables.
-- Terms come from `GLOSSARY.md`: asking rent, estimated rent, preferences, suitability score, score component, Analysis, coverage.
+- Terms come from `GLOSSARY.md`: asking rent, estimated rent, listing picture, preferences, settings, suitability score, score component, Analysis, coverage.
 
 ## Brand Commitments
 
 - Name: Roomzy.
-- Motion should be fluent and aesthetic. The owner of mobile finds the current app rigid and very static.
+- Motion should be fluent and aesthetic. The owner of mobile found the app before #71 rigid and very static.
 - Look: "Painted beehives", chosen 2026-12-18 (#72). It replaces the look in `documentation/design/`.
 - It must not look AI-made or corporate.
 - The suitability score leads the result screen; the rent comparison comes second.
@@ -65,7 +68,7 @@ An estimate from a rent model the team trained itself, with the reasons behind e
 1. **Describe, don't judge.** Say where the asking rent lies against the estimate. Never call a rent fair or unfair.
 2. **Never hide a gap.** Missing data is shown as unavailable with its reason, never as zero, and a score says what it is based on.
 3. **Keep the two answers apart.** A good rent never raises the suitability score.
-4. **Respect the typing.** Students copy details from another screen, so input is kept through failures and restarts.
+4. **Respect the typing.** Students copy details from another screen, so input is kept through failures and restarts, and a listing picture never overwrites it.
 
 ## Accessibility & Inclusion
 

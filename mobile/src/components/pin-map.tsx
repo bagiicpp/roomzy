@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { coveredCity } from '@/lib/apartment';
-import { t } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 
 /** Close enough to tell buildings apart. */
 const ZOOM = 0.004;
@@ -20,6 +20,7 @@ const TIP = (PIN * 22) / 24;
 
 /** Which covered city a point is in, or that it is outside coverage. */
 export function CityNote({ latitude, longitude }: LatLng) {
+  const { t } = useI18n();
   const city = coveredCity(latitude, longitude);
   return city ? (
     <Text className="text-sm" aria-live="polite">
@@ -43,6 +44,7 @@ export function PinMap({
   onConfirm: (point: LatLng) => void;
 }) {
   const { colorScheme = 'light' } = useColorScheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const [point, setPoint] = useState<LatLng>({ latitude: start.latitude, longitude: start.longitude });

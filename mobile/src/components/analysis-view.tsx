@@ -10,50 +10,36 @@ import type {
   AnalyzeResponse,
   Explanation,
   NearbyServicesUnavailableReason,
-  ServiceCategory,
-  TravelMode,
   TravelTimesUnavailableReason,
 } from '@/lib/api';
 import { coveredCity } from '@/lib/apartment';
 import { destinationCity } from '@/lib/destinations';
-import { decimal, duration, euros, signedEuros, t } from '@/lib/i18n';
+import { useI18n, type I18n, type Key } from '@/lib/i18n';
 import type { Paint } from '@/lib/paint';
 import type { Preferences } from '@/lib/preferences';
 import { rentVerdict } from '@/lib/verdict';
 
-const MODE_LABELS: Record<TravelMode, string> = {
-  walk: t('mode.walk'),
-  bike: t('mode.bike'),
-  transit: t('mode.transit'),
-  car: t('mode.car'),
+const TRAVEL_UNAVAILABLE: Record<TravelTimesUnavailableReason, Key> = {
+  destination_not_set: 'unavailable.destination_not_set',
+  provider_unavailable: 'unavailable.travel_provider_unavailable',
 };
-const CATEGORY_LABELS: Record<ServiceCategory, string> = {
-  grocery: t('category.grocery'),
-  transit_stop: t('category.transit_stop'),
-  pharmacy: t('category.pharmacy'),
-  gym: t('category.gym'),
-};
-const TRAVEL_UNAVAILABLE: Record<TravelTimesUnavailableReason, string> = {
-  destination_not_set: t('unavailable.destination_not_set'),
-  provider_unavailable: t('unavailable.travel_provider_unavailable'),
-};
-const SERVICES_UNAVAILABLE: Record<NearbyServicesUnavailableReason, string> = {
-  provider_unavailable: t('unavailable.services_provider_unavailable'),
+const SERVICES_UNAVAILABLE: Record<NearbyServicesUnavailableReason, Key> = {
+  provider_unavailable: 'unavailable.services_provider_unavailable',
 };
 // The backend sends these English group names (EXPLANATION_GROUPS); unknown names are shown as sent.
-const FEATURE_LABELS: Record<string, string> = {
-  Size: t('view.sizeEffect'),
-  Rooms: t('group.rooms'),
-  Floor: t('group.floor'),
-  'Building age': t('group.buildingAge'),
-  'Balcony and lift': t('group.balconyAndLift'),
-  Location: t('group.location'),
+const FEATURE_LABELS: Record<string, Key> = {
+  Size: 'view.sizeEffect',
+  Rooms: 'group.rooms',
+  Floor: 'group.floor',
+  'Building age': 'group.buildingAge',
+  'Balcony and lift': 'group.balconyAndLift',
+  Location: 'group.location',
 };
 
 // Below this the model is less precise (documentation/MODEL-CARD.md).
 const SMALL_FLAT_M2 = 35;
 
-function rentBadge(differenceCents: number): string {
+function rentBadge(differenceCents: number, { t, euros }: I18n): string {
   const diff = Math.round(Math.abs(differenceCents) / 100);
   if (diff === 0) return t('view.rentMatches');
   return t(differenceCents > 0 ? 'view.rentAbove' : 'view.rentBelow', { value: euros(Math.abs(differenceCents)) });
@@ -92,6 +78,8 @@ export function AnalysisView({
   /** True once, when the Analysis is new. */
   animate: boolean;
 }) {
+  const i18n = useI18n();
+  const { t, decimal, duration, euros, signedEuros, dateTime } = i18n;
   const { suitability, location, explanation } = analysis;
   const unknownAmenities = (preferences?.amenities ?? [])
     .filter((code) => apartment.amenities?.[code] === undefined)
@@ -121,9 +109,9 @@ export function AnalysisView({
       <View className="gap-3 rounded-xl bg-card p-4">
         <View className="gap-0.5">
           <Text className="text-lg font-sans-semibold leading-6" role="heading">
-            {verdict ?? (difference == null ? t('common.rent') : rentBadge(difference))}
+            {verdict ?? (difference == null ? t('common.rent') : rentBadge(difference, i18n))}
           </Text>
-          {verdict != null && difference != null && <Text variant="muted">{rentBadge(difference)}</Text>}
+          {verdict != null && difference != null && <Text variant="muted">{rentBadge(difference, i18n)}</Text>}
         </View>
         <View className="flex-row flex-wrap justify-between gap-x-6 gap-y-2">
           <View>
@@ -164,7 +152,7 @@ export function AnalysisView({
             {explanation.contributions.map((c) => (
               <View key={c.feature} className="gap-1">
                 <View className="flex-row justify-between gap-4">
-                  <Text className="flex-1">{FEATURE_LABELS[c.feature] ?? c.feature}</Text>
+                  <Text className="flex-1">{FEATURE_LABELS[c.feature] ? t(FEATURE_LABELS[c.feature]) : c.feature}</Text>
                   <Text>{signedEuros(c.contributionCents)}</Text>
                 </View>
                 <Contribution cents={c.contributionCents} max={maxContribution(explanation)} />
@@ -186,12 +174,12 @@ export function AnalysisView({
           {otherCity && <Text>{t('view.otherCity', { city: otherCity })}</Text>}
           {location.travelTimes == null ? (
             <Text variant="muted">
-              {TRAVEL_UNAVAILABLE[location.travelTimesUnavailableReason ?? 'provider_unavailable']}
+              {t(TRAVEL_UNAVAILABLE[location.travelTimesUnavailableReason ?? 'provider_unavailable'])}
             </Text>
           ) : (
             location.travelTimes.map((tt) => (
               <View key={tt.mode} className="flex-row justify-between">
-                <Text>{MODE_LABELS[tt.mode]}</Text>
+                <Text>{t(`mode.${tt.mode}`)}</Text>
                 <Text>{duration(tt.minutes)}</Text>
               </View>
             ))
@@ -199,17 +187,13 @@ export function AnalysisView({
           <Text variant="large">{t('view.nearby')}</Text>
           {location.nearbyServices == null ? (
             <Text variant="muted">
-              {
-                SERVICES_UNAVAILABLE[
-                  location.nearbyServicesUnavailableReason ?? 'provider_unavailable'
-                ]
-              }
+              {t(SERVICES_UNAVAILABLE[location.nearbyServicesUnavailableReason ?? 'provider_unavailable'])}
             </Text>
           ) : (
             location.nearbyServices.map((s) => (
               <View key={s.category} className="gap-0.5">
                 <View className="flex-row justify-between">
-                  <Text>{CATEGORY_LABELS[s.category]}</Text>
+                  <Text>{t(`category.${s.category}`)}</Text>
                   <Text>{s.count === 0 ? t('view.noneWithinKm') : t('compare.withinKm', { n: s.count })}</Text>
                 </View>
                 {s.count > 0 && (s.nearestName != null || s.nearestDistanceM != null) && (
@@ -232,7 +216,7 @@ export function AnalysisView({
 
       <View className="gap-1">
         <Text variant="muted">
-          {t('view.analyzedAt', { date: new Date(analysis.analyzedAt).toLocaleString() })}
+          {t('view.analyzedAt', { date: dateTime(analysis.analyzedAt) })}
           {analysis.modelVersion != null && t('view.model', { version: analysis.modelVersion })}
         </Text>
         {/* Always visible: the score above uses this data too. */}

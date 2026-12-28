@@ -1,6 +1,6 @@
 # Roomzy: Development Plan and Status
 
-Status on 2026-12-15. [CONTEXT.md](../CONTEXT.md) holds ownership, workflow and decisions and wins over this document; the [GitHub Issues](https://github.com/bagiicpp/roomzy/issues) hold the tasks, assignees and acceptance criteria.
+Status on 2026-12-28. [CONTEXT.md](../CONTEXT.md) holds ownership, workflow and decisions and wins over this document; the [GitHub Issues](https://github.com/bagiicpp/roomzy/issues) hold the tasks, assignees and acceptance criteria.
 
 There are no fixed deadlines; this is a ~10-week project.
 
@@ -12,20 +12,24 @@ There are no fixed deadlines; this is a ~10-week project.
 | Data: source search, Germany and Poland models, pooled model | #3, #4, #7, #8, #9, #10 | Done |
 | M1 Contracts: API contract, production model | #19, #20 | Done |
 | M2 Backend core: inference, suitability score, geocoding | #21, #22, #23 | Done |
-| M3 Hosting on Render | #24 | Done; the deployment needs a redeploy (see below) |
+| M3 Hosting on Render | #24 | Done |
 | M4 Entry UX | #25 | Done |
-| M5 First complete Analysis | #26, #27 | Result screen done; the end-to-end check is open |
+| M5 First complete Analysis | #26, #27 | Result screen done; the smoke script passes, the phone checklist is open |
 | M6 Location precision: travel times, nearby services | #28, #29 | Done |
 | M7 Saved and Compare | #30, #31 | Done |
-| M8 ML depth I: likely range, explanation | #32, #33 | Built; the model release with the range is not published |
+| M8 ML depth I: likely range, explanation | #32, #33 | Done; the model with the range is deployed (#32 is not closed yet) |
 | M9 ML depth II: features, second model, error analysis | #34, #35, #36, #37 | Done; no model change adopted |
-| M10 Polish and deliverables | #38, #39, #40 | Demo video open |
+| M10 Polish and deliverables | #38, #39, #40, #71–#83 | Demo video open |
+| Settings and listing pictures | #85: #86–#93 | Built, except measuring on Render and on real pictures (#89, #93); not checked on a phone or deployed |
 
 ## Still open
 
 - **#16:** 40 more validation listings, collected by hand, to reach 100.
-- **#27:** redeploy the backend, then run the phone checklist in [E2E-CHECK.md](E2E-CHECK.md).
-- **#32:** publish the model release that contains the likely range and point `render.yaml` at it.
+- **#27:** run the phone checklist in [E2E-CHECK.md](E2E-CHECK.md).
+- **#68:** re-test the city medians and centre distance once there are 100 listings.
+- **#86–#88, #92:** check Settings, the Preferences tab and filling in from a picture on a phone.
+- **#89:** measure time and memory of reading a picture on Render.
+- **#93:** measure how well listing pictures are read, after deploying.
 - **#40:** record the demo video.
 
 ## Repository structure

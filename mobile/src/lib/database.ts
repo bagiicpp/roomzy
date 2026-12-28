@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { AMENITIES, DEFAULT_WEIGHTS, type AmenityCode, type Preferences } from './preferences';
+import { AMENITIES, DEFAULT_WEIGHTS, samePreferences, type AmenityCode, type Preferences } from './preferences';
 
 /** Passed to SQLiteProvider's onInit: creates or upgrades the schema (ER-MODEL.md). */
 export async function migrate(db: SQLiteDatabase) {
@@ -213,8 +213,10 @@ export async function getPreferencesRevision(db: SQLiteDatabase): Promise<number
   return row?.revision ?? null;
 }
 
-/** Saves the profile and increments its revision, in one transaction. */
+/** Saves the profile and increments its revision, in one transaction. Unchanged values are not saved. */
 export async function savePreferences(db: SQLiteDatabase, p: Preferences) {
+  // A new revision marks every saved Analysis as outdated.
+  if (samePreferences(getPreferences(db), p)) return;
   await db.withExclusiveTransactionAsync(async (txn) => {
     await txn.runAsync(
       `INSERT INTO preferences (id, revision, budget_cents, target_size_m2, destination_label,

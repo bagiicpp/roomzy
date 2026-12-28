@@ -13,7 +13,7 @@ import { Text } from '@/components/ui/text';
 import { SlowNotice } from '@/components/waiting';
 import { analyze, failureOf, type Failure } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
-import { t } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { usePaint } from '@/lib/paint';
 import type { Preferences } from '@/lib/preferences';
 import { getOrigin } from '@/lib/result';
@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 export default function Apartment() {
   const db = useSQLiteContext();
   const router = useRouter();
+  const { t } = useI18n();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const paint = usePaint(id);
   const [saved, setSaved] = useState<SavedApartment | null>(null);

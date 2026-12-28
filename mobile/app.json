@@ -24,7 +24,15 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Roomzy uses the camera to photograph a listing and fill in the form from it.",
+          "microphonePermission": false,
+          "photosPermission": "Roomzy reads the one picture you choose, to fill in the form from it."
+        }
+      ]
     ],
     "scheme": "roomzy"
   }

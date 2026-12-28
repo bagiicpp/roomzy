@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui/text';
 import type { Suitability } from '@/lib/api';
-import { decimal, t } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { MOVE } from '@/lib/motion';
 import type { Paint } from '@/lib/paint';
 import type { Rect } from '@/lib/result';
@@ -33,6 +33,7 @@ export function ResultScreen({
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const { t, decimal } = useI18n();
   const barHeight = useHeaderHeight();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();

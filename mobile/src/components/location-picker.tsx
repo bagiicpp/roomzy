@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { SlowNotice } from '@/components/waiting';
 import { failureOf, geocode, FIXTURES, type Failure, type GeocodeResult } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import type { PickedLocation } from '@/lib/apartment';
 
 const MIN_QUERY_LENGTH = 3;
@@ -24,13 +24,18 @@ const search = (q: string): Promise<GeocodeResult[]> =>
 type Props = {
   value: PickedLocation | null;
   onChange: (value: PickedLocation) => void;
+  /** The search text is the form's, so that a listing picture can fill it in. */
+  query: string;
+  onQueryChange: (query: string) => void;
+  /** Shown under the search field. */
+  note?: React.ReactNode;
   error?: string;
 };
 
-export function LocationPicker({ value, onChange, error }: Props) {
+export function LocationPicker({ value, onChange, query, onQueryChange, note, error }: Props) {
   const { colorScheme = 'light' } = useColorScheme();
+  const { t } = useI18n();
   const [adjusting, setAdjusting] = useState(false);
-  const [query, setQuery] = useState(value?.label ?? '');
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
   const [failed, setFailed] = useState<Failure | null>(null);
   const [answered, setAnswered] = useState<string | null>(null); // the query results and failed belong to
@@ -66,8 +71,8 @@ export function LocationPicker({ value, onChange, error }: Props) {
   }, [query, searching, attempt]);
 
   function pick({ label, latitude, longitude }: GeocodeResult) {
+    onQueryChange(label);
     onChange({ label, latitude, longitude });
-    setQuery(label);
   }
 
   function retry() {
@@ -86,7 +91,7 @@ export function LocationPicker({ value, onChange, error }: Props) {
           placeholder={t('location.search')}
           autoCorrect={false}
           value={query}
-          onChangeText={setQuery}
+          onChangeText={onQueryChange}
         />
         {pending && (
           <View className="absolute right-4" pointerEvents="none">
@@ -94,6 +99,7 @@ export function LocationPicker({ value, onChange, error }: Props) {
           </View>
         )}
       </View>
+      {note}
       {pending && <SlowNotice />}
       {searching && !pending && failed && (
         <View className="gap-2" role="alert">
