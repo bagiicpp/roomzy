@@ -581,6 +581,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
     { name = "pandas" },
+    { name = "pillow" },
     { name = "scikit-learn" },
     { name = "shap" },
     { name = "uvicorn" },
@@ -591,15 +592,13 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
-pictures = [
-    { name = "pillow" },
-]
 
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.165.0" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "pandas", specifier = ">=3.1.2" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "shap", specifier = ">=0.54.1" },
     { name = "uvicorn", specifier = ">=0.54.0" },
@@ -610,7 +609,7 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
 ]
-pictures = [{ name = "pillow", specifier = ">=13.0.0" }]
+pictures = []
 
 [[package]]
 name = "ruff"
