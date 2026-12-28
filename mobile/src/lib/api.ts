@@ -2,7 +2,7 @@
 // Mirrors backend/schemas.py; changing it needs a PR approved by both.
 // Money in integer EUR cents (rent per month, excluding utilities and deposits).
 // A missing value is null, never 0.
-// /analyze and /geocode answer 429 when one client sends too many requests;
+// /analyze, /geocode and /listing-picture answer 429 when one client sends too many requests;
 // request() below turns it, like any non-OK status, into a thrown Error.
 import type { Destination } from './destinations';
 import type { AmenityCode } from './preferences';
@@ -126,6 +126,35 @@ export type ModelInfo = {
   version: string;
   validationMaeCents: number;
   featureImportance: { feature: string; importance: number }[];
+};
+
+/** POST /listing-picture takes one image/jpeg or image/png as the raw request body, at most this size. */
+export const MAX_PICTURE_BYTES = 3 * 1024 * 1024;
+
+/** The `detail` of a refused or failed POST /listing-picture (413, 415, 422, 503, 503, 429). */
+export type ListingPictureError =
+  | 'picture_too_large'
+  | 'picture_not_accepted'
+  | 'nothing_read'
+  | 'reader_busy'
+  | 'reader_failed'
+  | 'rate_limited';
+
+/** Form values read from a listing picture; null when not read, never guessed. At least one is set. */
+export type ListingPictureValues = {
+  /** A search text, never a chosen location. */
+  addressText: string | null;
+  askingRentCents: number | null;
+  /** Whether the listing says the rent includes utilities; null when it doesn't say. */
+  utilitiesIncluded: boolean | null;
+  sizeM2: number | null;
+  rooms: number | null;
+  /** 0 is the ground floor. */
+  floor: number | null;
+  buildingFloors: number | null;
+  yearBuilt: number | null;
+  /** Only amenities the listing mentions; a code left out is unknown. */
+  amenities: Partial<Record<AmenityCode, boolean>>;
 };
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -262,10 +291,22 @@ export const FIXTURES = {
       { feature: 'centreDistance', importance: 0.2 },
     ],
   },
+  listingPicture: {
+    addressText: 'Koroška cesta 46, Maribor',
+    askingRentCents: 65000,
+    utilitiesIncluded: false,
+    sizeM2: 45.5,
+    rooms: 2,
+    floor: 3,
+    buildingFloors: 5,
+    yearBuilt: 1980,
+    amenities: { balcony: true },
+  },
 } satisfies {
   analyzeRequest: AnalyzeRequest;
   analyzeResponse: AnalyzeResponse;
   outsideCoverageResponse: AnalyzeResponse;
   geocodeResults: GeocodeResult[];
   model: ModelInfo;
+  listingPicture: ListingPictureValues;
 };
