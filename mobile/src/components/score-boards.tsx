@@ -3,21 +3,10 @@ import { useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 
 import { Text } from '@/components/ui/text';
-import type { ComponentUnavailableReason, ScoreComponent, ScoreComponentName } from '@/lib/api';
-import { decimal, t } from '@/lib/i18n';
+import type { ScoreComponent } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 import { LAND } from '@/lib/motion';
 import type { Paint } from '@/lib/paint';
-
-const LABELS: Record<ScoreComponentName, string> = {
-  affordability: t('component.affordability'),
-  size: t('component.size'),
-  location: t('component.location'),
-  amenities: t('component.amenities'),
-};
-const UNAVAILABLE: Record<ComponentUnavailableReason, string> = {
-  preference_not_set: t('unavailable.preference_not_set'),
-  data_unavailable: t('unavailable.data_unavailable'),
-};
 
 const HEIGHT = 148;
 /** Room for the number at the top of the paint; a lower board shows it above the paint instead. */
@@ -26,6 +15,7 @@ const NUMBER_HEIGHT = 44;
 const SPARE = 24;
 
 function Fill({ value, paint, delay, animate }: { value: number; paint: Paint; delay: number; animate: boolean }) {
+  const { decimal } = useI18n();
   const height = (value / 10) * HEIGHT;
   const inside = height >= NUMBER_HEIGHT;
   // Starts low but with its number already showing.
@@ -60,18 +50,20 @@ export function ScoreBoards({
   paints: Paint[];
   animate: boolean;
 }) {
+  const { t, decimal } = useI18n();
   // Long Slovenian labels need half the width at large text sizes.
   const twoColumns = useWindowDimensions().fontScale > 1.15;
   return (
     <View className="flex-row flex-wrap gap-y-3" style={{ margin: -4 }}>
       {components.map((c, i) => {
         const weight = t('view.weight', { n: Math.round(c.weight * 100) });
-        const reason = UNAVAILABLE[c.unavailableReason ?? 'data_unavailable'];
+        const reason = t(`unavailable.${c.unavailableReason ?? 'data_unavailable'}`);
+        const label = t(`component.${c.name}`);
         return (
           <View
             key={c.name}
             accessible
-            aria-label={`${LABELS[c.name]}: ${c.value == null ? reason : `${t('common.outOf10', { value: decimal(c.value, 1) })}, ${weight}`}`}
+            aria-label={`${label}: ${c.value == null ? reason : `${t('common.outOf10', { value: decimal(c.value, 1) })}, ${weight}`}`}
             style={{ width: twoColumns ? '50%' : '25%', padding: 4 }}>
             {c.value == null ? (
               // Dashed and empty: unknown, not zero.
@@ -85,7 +77,7 @@ export function ScoreBoards({
                 <Fill value={c.value} paint={paints[i % paints.length]} delay={i * 60} animate={animate} />
               </View>
             )}
-            <Text className="mt-1.5 text-sm font-sans-semibold leading-4">{LABELS[c.name]}</Text>
+            <Text className="mt-1.5 text-sm font-sans-semibold leading-4">{label}</Text>
             {c.value != null && <Text className="text-xs text-muted-foreground">{weight}</Text>}
           </View>
         );

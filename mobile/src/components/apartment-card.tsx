@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { PressScale } from '@/components/press-scale';
 import { Text } from '@/components/ui/text';
-import { decimal, euros, t } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { usePaint } from '@/lib/paint';
 import { setOrigin } from '@/lib/result';
 import type { SavedItem } from '@/lib/saved';
@@ -13,6 +13,7 @@ import type { SavedItem } from '@/lib/saved';
 export function ApartmentCard({ item }: { item: SavedItem }) {
   const router = useRouter();
   const { own } = usePaint(item.id);
+  const { t, decimal, euros } = useI18n();
   const box = useRef<ComponentRef<typeof View>>(null);
   const color = { color: own.on };
 

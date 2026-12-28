@@ -4,10 +4,11 @@ import { View } from 'react-native';
 import { Hive } from '@/components/hive';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { t } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 
 /** Nothing here yet, and the way to change that. */
 export function EmptyState({ title, body }: { title?: string; body: string }) {
+  const { t } = useI18n();
   return (
     <View className="gap-5 rounded-[28px] bg-card p-5">
       <Hive height={96} />

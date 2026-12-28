@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
-import { decimal, t } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { Minus, Plus } from 'lucide-react-native';
 
 type StepperProps = {
@@ -19,6 +19,7 @@ type StepperProps = {
 };
 
 export function Stepper({ label, value, min, max, step = 1, optional, onChange }: StepperProps) {
+  const { t, decimal } = useI18n();
   const down = () => onChange(value! > min ? value! - step : null);
   const up = () => onChange(value === null ? min : Math.min(value + step, max));
   const shown = value === null ? t('common.notSet') : decimal(value);

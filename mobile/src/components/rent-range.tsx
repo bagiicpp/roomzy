@@ -2,7 +2,7 @@ import { View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import type { RentRange as Range } from '@/lib/api';
-import { euros } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 
 /** Space left and right of the likely range, as a share of the range. */
 const MARGIN = 0.4;
@@ -10,6 +10,7 @@ const MARKER = 24;
 
 /** Where the asking rent lies against the likely range. Far outside it, the marker stops at the edge. */
 export function RentRange({ askingCents, range, color }: { askingCents: number; range: Range; color: string }) {
+  const { euros } = useI18n();
   const width = Math.max(1, range.highCents - range.lowCents);
   const scale = 1 + 2 * MARGIN;
   const side = (MARGIN / scale) * 100;

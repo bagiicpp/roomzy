@@ -1,7 +1,8 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useDeferredValue, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Check } from 'lucide-react-native';
+import { useCallback, useDeferredValue, useState } from 'react';
+import { AccessibilityInfo, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Choice } from '@/components/choice';
@@ -10,49 +11,63 @@ import { Footer, Group } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { Stepper } from '@/components/stepper';
 import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { getPreferences, savePreferences } from '@/lib/database';
 import { destinationCity, DESTINATIONS, type City } from '@/lib/destinations';
-import { t } from '@/lib/i18n';
+import { useI18n, type Message } from '@/lib/i18n';
 import {
   AMENITIES,
   DEFAULT_WEIGHTS,
+  samePreferences,
   toForm,
   validatePreferences,
   type AmenityCode,
-  type PreferencesForm,
+  type PreferencesForm as Fields,
 } from '@/lib/preferences';
+import { cn } from '@/lib/utils';
 
 const CITIES = [
   { label: 'Maribor', value: 'Maribor' },
   { label: 'Ljubljana', value: 'Ljubljana' },
 ] as const satisfies { label: string; value: City }[];
 
-const WEIGHT_LABELS = [
-  ['affordability', t('component.affordability')],
-  ['location', t('component.location')],
-  ['size', t('component.size')],
-  ['amenities', t('component.amenities')],
-] as const;
-
-export default function PreferencesScreen() {
+/** The preferences form, shared by the Preferences tab and the first-launch welcome. */
+export function PreferencesForm({ onboarding = false }: { onboarding?: boolean }) {
   const db = useSQLiteContext();
-  const { onboarding } = useLocalSearchParams<{ onboarding?: string }>();
-  const [form, setForm] = useState<PreferencesForm>(() => toForm(getPreferences(db)));
+  const { t, decimal } = useI18n();
+  const [saved, setSaved] = useState(() => getPreferences(db));
+  /** Only what the student changed, so the rest follows the saved values and the language. */
+  const [edits, setEdits] = useState<Partial<Fields>>({});
+  const form = { ...toForm(saved, decimal), ...edits };
+  const result = validatePreferences(form);
+  const changed = !result.ok || !samePreferences(result.value, saved);
   /** Set once the student switches; until then the destination decides. */
   const [city, setCity] = useState<City | null>(null);
   const insets = useSafeAreaInsets();
-  const [errors, setErrors] = useState<Partial<Record<'budget' | 'targetSize', string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<'budget' | 'targetSize', Message>>>({});
 
   const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+
+  // The welcome screen may have saved while this tab was behind it.
+  useFocusEffect(
+    useCallback(() => {
+      setSaved(getPreferences(db));
+      return () => setJustSaved(false);
+    }, [db]),
+  );
 
   const shownCity = city ?? (form.destination && destinationCity(form.destination)) ?? 'Maribor';
   // The switch reacts first, the list below follows.
   const listedCity = useDeferredValue(shownCity);
 
-  const update = (patch: Partial<PreferencesForm>) => setForm({ ...form, ...patch });
+  const update = (patch: Partial<Fields>) => {
+    setEdits({ ...edits, ...patch });
+    setJustSaved(false);
+  };
   const toggleAmenity = (code: AmenityCode) =>
     update({
       amenities: form.amenities.includes(code)
@@ -61,7 +76,6 @@ export default function PreferencesScreen() {
     });
 
   async function save() {
-    const result = validatePreferences(form);
     if (!result.ok) {
       setErrors(result.errors);
       return;
@@ -70,7 +84,14 @@ export default function PreferencesScreen() {
     setSaving(true);
     try {
       await savePreferences(db, result.value);
-      router.back();
+      if (onboarding) {
+        router.back();
+        return;
+      }
+      setSaved(result.value);
+      setEdits({});
+      setJustSaved(true);
+      AccessibilityInfo.announceForAccessibility(t('preferences.saved'));
     } finally {
       setSaving(false);
     }
@@ -78,22 +99,9 @@ export default function PreferencesScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      {onboarding && (
-        <Stack.Screen
-          options={{
-            title: '',
-            headerBackVisible: false,
-            headerRight: () => (
-              <Pressable role="button" onPress={() => router.back()} className="min-h-12 justify-center px-2 active:opacity-60">
-                <Text className="font-sans-semibold underline">{t('preferences.skip')}</Text>
-              </Pressable>
-            ),
-          }}
-        />
-      )}
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-4 px-4 pb-8 pt-2"
+        contentContainerClassName={cn('gap-4 px-4 pb-8', onboarding ? 'pt-2' : 'pt-4')}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled">
         {onboarding && (
@@ -104,6 +112,11 @@ export default function PreferencesScreen() {
             </Text>
             <Text className="leading-6 text-muted-foreground">{t('preferences.welcomeBody')}</Text>
           </View>
+        )}
+        {!onboarding && (
+          <Text variant="h1" className="px-1 pb-1">
+            {t('screen.preferences')}
+          </Text>
         )}
         <Group>
           <View className="gap-2">
@@ -116,7 +129,7 @@ export default function PreferencesScreen() {
               onChangeText={(budget) => update({ budget })}
             />
             <Text variant="muted">{t('common.excludingUtilities')}</Text>
-            {errors.budget && <Text className="text-sm text-destructive">{errors.budget}</Text>}
+            {errors.budget && <Text className="text-sm text-destructive">{t(...errors.budget)}</Text>}
           </View>
           <View className="gap-2">
             <Label nativeID="size">{t('preferences.targetSizeLabel')}</Label>
@@ -127,7 +140,7 @@ export default function PreferencesScreen() {
               value={form.targetSize}
               onChangeText={(targetSize) => update({ targetSize })}
             />
-            {errors.targetSize && <Text className="text-sm text-destructive">{errors.targetSize}</Text>}
+            {errors.targetSize && <Text className="text-sm text-destructive">{t(...errors.targetSize)}</Text>}
           </View>
         </Group>
 
@@ -177,10 +190,10 @@ export default function PreferencesScreen() {
               <Label>{t('preferences.weights')}</Label>
               <Text variant="muted">{t('preferences.weightsHint')}</Text>
             </View>
-            {WEIGHT_LABELS.map(([name, label]) => (
+            {(Object.keys(DEFAULT_WEIGHTS) as (keyof typeof DEFAULT_WEIGHTS)[]).map((name) => (
               <Stepper
                 key={name}
-                label={label}
+                label={t(`component.${name}`)}
                 value={form.weights[name]}
                 min={0}
                 max={100}
@@ -194,8 +207,15 @@ export default function PreferencesScreen() {
           </Group>
         )}
       </ScrollView>
-      <Footer inset={insets.bottom}>
-        <Button size="lg" onPress={save} loading={saving}>
+      {/* The tab bar already covers the bottom inset. */}
+      <Footer inset={onboarding ? insets.bottom : 0}>
+        {justSaved && !changed && (
+          <View className="flex-row items-center justify-center gap-2">
+            <Icon as={Check} size={22} strokeWidth={3} className="text-success" />
+            <Text className="font-sans-semibold">{t('preferences.saved')}</Text>
+          </View>
+        )}
+        <Button size="lg" onPress={save} loading={saving} disabled={!changed}>
           <Text>{t('preferences.save')}</Text>
         </Button>
       </Footer>

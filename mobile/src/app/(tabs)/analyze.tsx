@@ -24,18 +24,12 @@ import {
 import { analyze, failureOf, type Failure } from '@/lib/api';
 import { getPreferences, getPreferencesRevision } from '@/lib/database';
 import { AMENITIES, type AmenityCode } from '@/lib/preferences';
-import { t } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { setNewResult } from '@/lib/result';
 import { nextApartmentId } from '@/lib/saved';
 
 // balcony and lift are model inputs: asked with "not sure", under "more details".
 const DETAIL_CODES: AmenityCode[] = ['balcony', 'lift'];
-const CHOICES = [
-  { label: t('common.yes'), value: true },
-  { label: t('common.no'), value: false },
-  { label: t('common.notSure'), value: undefined },
-] as const;
-
 // Top to bottom, as on the form.
 const ERROR_ORDER = ['location', 'askingRent', 'sizeM2', 'floor', 'yearBuilt'] as const;
 
@@ -47,6 +41,7 @@ export default function Analyze() {
 
 function AnalyzeForm() {
   const db = useSQLiteContext();
+  const { t } = useI18n();
   const [form, setForm] = useState<ApartmentForm | null>(null);
   const [errors, setErrors] = useState<ApartmentErrors>({});
   const [formKey, setFormKey] = useState(0);
@@ -65,6 +60,12 @@ function AnalyzeForm() {
   }, [form]);
 
   if (!form) return null;
+
+  const choices = [
+    { label: t('common.yes'), value: true },
+    { label: t('common.no'), value: false },
+    { label: t('common.notSure'), value: undefined },
+  ] as const;
 
   const update = (patch: Partial<ApartmentForm>) => setForm({ ...form, ...patch });
   const setAmenity = (code: AmenityCode, value: boolean | undefined) => {
@@ -127,7 +128,7 @@ function AnalyzeForm() {
               key={formKey}
               value={form.location}
               onChange={(location) => update({ location })}
-              error={errors.location}
+              error={errors.location && t(...errors.location)}
             />
           </Group>
         </View>
@@ -144,7 +145,7 @@ function AnalyzeForm() {
                 onChangeText={(askingRent) => update({ askingRent })}
               />
               <Text variant="muted">{t('common.excludingUtilities')}</Text>
-              {errors.askingRent && <Text className="text-sm text-destructive">{errors.askingRent}</Text>}
+              {errors.askingRent && <Text className="text-sm text-destructive">{t(...errors.askingRent)}</Text>}
             </View>
             <View className="gap-2" onLayout={(e) => (tops.current.sizeM2 = e.nativeEvent.layout.y)}>
               <Label nativeID="size">{t('analyze.sizeLabel')}</Label>
@@ -155,7 +156,7 @@ function AnalyzeForm() {
                 value={form.sizeM2}
                 onChangeText={(sizeM2) => update({ sizeM2 })}
               />
-              {errors.sizeM2 && <Text className="text-sm text-destructive">{errors.sizeM2}</Text>}
+              {errors.sizeM2 && <Text className="text-sm text-destructive">{t(...errors.sizeM2)}</Text>}
             </View>
             <Stepper
               label={t('common.rooms')}
@@ -183,7 +184,7 @@ function AnalyzeForm() {
                 optional
                 onChange={(floor) => update({ floor })}
               />
-              {errors.floor && <Text className="text-sm text-destructive">{errors.floor}</Text>}
+              {errors.floor && <Text className="text-sm text-destructive">{t(...errors.floor)}</Text>}
             </View>
             <Stepper
               label={t('common.buildingFloors')}
@@ -203,14 +204,14 @@ function AnalyzeForm() {
                 value={form.yearBuilt}
                 onChangeText={(yearBuilt) => update({ yearBuilt })}
               />
-              {errors.yearBuilt && <Text className="text-sm text-destructive">{errors.yearBuilt}</Text>}
+              {errors.yearBuilt && <Text className="text-sm text-destructive">{t(...errors.yearBuilt)}</Text>}
             </View>
             {AMENITIES.filter((a) => DETAIL_CODES.includes(a.code)).map(({ code }) => (
               <View key={code} className="gap-2">
                 <Label>{t(`amenity.${code}`)}</Label>
                 <Segmented
                   label={t(`amenity.${code}`)}
-                  options={CHOICES}
+                  options={choices}
                   value={form.amenities[code]}
                   onChange={(value) => setAmenity(code, value)}
                 />

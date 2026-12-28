@@ -13,32 +13,17 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import type { Apartment, ScoreComponentName, ServiceCategory, TravelMode } from '@/lib/api';
-import { decimal, duration, euros, signedEuros, t } from '@/lib/i18n';
+import { useI18n, type I18n } from '@/lib/i18n';
 import { usePaint, type Paint } from '@/lib/paint';
 import { AMENITIES, type AmenityCode } from '@/lib/preferences';
 import { listSaved, loadSaved, type SavedApartment, type SavedItem } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 import { betterIndex, partialBasis } from '@/lib/verdict';
 
-// Same labels as score-boards.tsx and analysis-view.tsx.
-const COMPONENT_LABELS: Record<ScoreComponentName, string> = {
-  affordability: t('component.affordability'),
-  size: t('component.size'),
-  location: t('component.location'),
-  amenities: t('component.amenities'),
-};
-const MODE_LABELS: Record<TravelMode, string> = {
-  walk: t('mode.walk'),
-  bike: t('mode.bike'),
-  transit: t('mode.transit'),
-  car: t('mode.car'),
-};
-const CATEGORY_LABELS: Record<ServiceCategory, string> = {
-  grocery: t('category.grocery'),
-  transit_stop: t('category.transit_stop'),
-  pharmacy: t('category.pharmacy'),
-  gym: t('category.gym'),
-};
+// Row order.
+const COMPONENTS: ScoreComponentName[] = ['affordability', 'size', 'location', 'amenities'];
+const MODES: TravelMode[] = ['walk', 'bike', 'transit', 'car'];
+const CATEGORIES: ServiceCategory[] = ['grocery', 'transit_stop', 'pharmacy', 'gym'];
 
 type Pair = [SavedApartment, SavedApartment];
 /** value is null when unknown, otherwise the number as shown, so equal-looking cells never get a mark. */
@@ -58,7 +43,7 @@ const wholeEuros = (cents: number | null | undefined) => (cents == null ? null :
 const oneDecimal = (v: number | null | undefined) => (v == null ? null : Number(v.toFixed(1)));
 
 /** Sections without the rows that are unknown for both apartments. */
-function buildRows(pair: Pair): { title: string; rows: Row[] }[] {
+function buildRows(pair: Pair, { t, decimal, duration, euros, signedEuros }: I18n): { title: string; rows: Row[] }[] {
   const perMonth = (n: number) => t('common.perMonth', { value: euros(n * 100) });
   const outOf10 = (v: number) => t('common.outOf10', { value: decimal(v, 1) });
   const score = (s: SavedApartment): Cell => {
@@ -132,18 +117,14 @@ function buildRows(pair: Pair): { title: string; rows: Row[] }[] {
       title: t('common.suitabilityScore'),
       rows: [
         row(pair, t('compare.score'), score, 'higher'),
-        ...(Object.keys(COMPONENT_LABELS) as ScoreComponentName[]).map((n) =>
-          row(pair, COMPONENT_LABELS[n], component(n), 'higher'),
-        ),
+        ...COMPONENTS.map((n) => row(pair, t(`component.${n}`), component(n), 'higher')),
       ],
     },
     {
       title: t('common.location'),
       rows: [
-        ...(Object.keys(MODE_LABELS) as TravelMode[]).map((m) =>
-          row(pair, t('compare.toDestination', { mode: MODE_LABELS[m] }), travel(m), 'lower'),
-        ),
-        ...(Object.keys(CATEGORY_LABELS) as ServiceCategory[]).map((c) => row(pair, CATEGORY_LABELS[c], service(c))),
+        ...MODES.map((m) => row(pair, t('compare.toDestination', { mode: t(`mode.${m}`) }), travel(m), 'lower')),
+        ...CATEGORIES.map((c) => row(pair, t(`category.${c}`), service(c))),
       ],
     },
   ]
@@ -156,6 +137,7 @@ function Mark() {
 }
 
 function RowView({ row: { label, cells, better }, paints }: { row: Row; paints: string[] }) {
+  const { t } = useI18n();
   const best = better && betterIndex([cells[0].value, cells[1].value], better);
   return (
     // The label has its own line, so long Slovenian words fit at large text sizes.
@@ -189,6 +171,7 @@ function RowView({ row: { label, cells, better }, paints }: { row: Row; paints: 
 
 /** A picked apartment above its column. */
 function ColumnHead({ apartment, paint, outlined }: { apartment: SavedApartment; paint: Paint; outlined: boolean }) {
+  const { t, decimal } = useI18n();
   const { score } = apartment.analysis.suitability;
   const color = outlined ? undefined : { color: paint.on };
   return (
@@ -217,6 +200,7 @@ function ColumnHead({ apartment, paint, outlined }: { apartment: SavedApartment;
 export default function Compare() {
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
   const [items, setItems] = useState<SavedItem[] | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [pair, setPair] = useState<Pair | null>(null);
@@ -280,6 +264,7 @@ export default function Compare() {
 
 function PickCard({ item, picked, onPress }: { item: SavedItem; picked: boolean; onPress: () => void }) {
   const { own } = usePaint(item.id);
+  const { decimal } = useI18n();
   return (
     <PressScale role="checkbox" aria-checked={picked} aria-label={item.locationLabel} onPress={onPress}>
       <View className="min-h-16 flex-row items-center gap-4 rounded-xl p-4" style={{ backgroundColor: own.color }}>
@@ -309,6 +294,8 @@ function Comparison({ ids, pair }: { ids: number[]; pair: Pair }) {
   const left = usePaint(ids[0]).own;
   const right = usePaint(ids[1]).own;
   const samePaint = left.color === right.color;
+  const i18n = useI18n();
+  const { t } = i18n;
   return (
     // The apartments (child 0) stay in view while the rows scroll.
     <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8" stickyHeaderIndices={[0]}>
@@ -318,7 +305,7 @@ function Comparison({ ids, pair }: { ids: number[]; pair: Pair }) {
         <ColumnHead apartment={pair[1]} paint={right} outlined={samePaint} />
       </View>
       <Animated.View entering={FadeInDown.springify()} style={{ gap: 12 }}>
-        {buildRows(pair).map((section) => (
+        {buildRows(pair, i18n).map((section) => (
           <View key={section.title} className="gap-3 rounded-xl bg-card p-4">
             <Text variant="h4">{section.title}</Text>
             {section.rows.map((r) => (

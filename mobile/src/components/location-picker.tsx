@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { SlowNotice } from '@/components/waiting';
 import { failureOf, geocode, FIXTURES, type Failure, type GeocodeResult } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import type { PickedLocation } from '@/lib/apartment';
 
 const MIN_QUERY_LENGTH = 3;
@@ -29,6 +29,7 @@ type Props = {
 
 export function LocationPicker({ value, onChange, error }: Props) {
   const { colorScheme = 'light' } = useColorScheme();
+  const { t } = useI18n();
   const [adjusting, setAdjusting] = useState(false);
   const [query, setQuery] = useState(value?.label ?? '');
   const [results, setResults] = useState<GeocodeResult[] | null>(null);

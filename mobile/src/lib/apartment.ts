@@ -1,7 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 
 import type { Apartment } from './api';
-import { t } from './i18n';
+import type { Message } from './i18n';
 import { MAX_BUDGET_EUR, MAX_SIZE_M2, type AmenityCode } from './preferences';
 
 export type PickedLocation = { label: string; latitude: number; longitude: number };
@@ -31,7 +31,7 @@ export const EMPTY_FORM: ApartmentForm = {
 };
 
 export type ApartmentErrors = Partial<
-  Record<'location' | 'askingRent' | 'sizeM2' | 'floor' | 'yearBuilt', string>
+  Record<'location' | 'askingRent' | 'sizeM2' | 'floor' | 'yearBuilt', Message>
 >;
 
 export const MIN_YEAR_BUILT = 1800;
@@ -45,19 +45,19 @@ export function validateApartment(
   const size = form.sizeM2.trim().replace(',', '.');
   const year = form.yearBuilt.trim();
 
-  if (!form.location) errors.location = t('validation.location');
+  if (!form.location) errors.location = ['validation.location'];
 
   if (!/^\d+$/.test(rent) || Number(rent) <= 0 || Number(rent) > MAX_BUDGET_EUR) {
-    errors.askingRent = t('validation.wholeEuros', { max: MAX_BUDGET_EUR });
+    errors.askingRent = ['validation.wholeEuros', { max: MAX_BUDGET_EUR }];
   }
   if (!/^\d+(\.\d+)?$/.test(size) || Number(size) <= 0 || Number(size) > MAX_SIZE_M2) {
-    errors.sizeM2 = t('validation.size', { max: MAX_SIZE_M2 });
+    errors.sizeM2 = ['validation.size', { max: MAX_SIZE_M2 }];
   }
   if (form.floor !== null && form.buildingFloors !== null && form.floor > form.buildingFloors) {
-    errors.floor = t('validation.floor');
+    errors.floor = ['validation.floor'];
   }
   if (year !== '' && (!/^\d{4}$/.test(year) || Number(year) < MIN_YEAR_BUILT || Number(year) > currentYear)) {
-    errors.yearBuilt = t('validation.year', { min: MIN_YEAR_BUILT, max: currentYear });
+    errors.yearBuilt = ['validation.year', { min: MIN_YEAR_BUILT, max: currentYear }];
   }
 
   if (Object.keys(errors).length > 0 || !form.location) return { ok: false, errors };

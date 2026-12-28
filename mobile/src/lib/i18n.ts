@@ -1,6 +1,10 @@
-// English and Slovenian UI strings; the device language picks one at startup (no in-app switch).
+// English and Slovenian UI strings; the phone's language picks one until the student chooses in Settings.
 // No plural helper: every counted string is phrased so the noun does not depend on the number
 // (e.g. "Shranjenih stanovanj: {n}"). Add one (n % 100 rule) if a string ever needs it.
+import Storage from 'expo-sqlite/kv-store';
+import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
+
 export const en = {
   'tab.home': 'Home',
   'tab.analyze': 'Analyze',
@@ -8,6 +12,13 @@ export const en = {
   'screen.preferences': 'Preferences',
   'screen.compare': 'Compare',
   'screen.apartment': 'Apartment',
+  'screen.settings': 'Settings',
+
+  'settings.theme': 'Theme',
+  'settings.language': 'Language',
+  'settings.sameAsPhone': 'Same as phone',
+  'settings.light': 'Light',
+  'settings.dark': 'Dark',
 
   'common.yes': 'Yes',
   'common.no': 'No',
@@ -143,6 +154,7 @@ export const en = {
     'How much each part counts toward the suitability score. They are relative, so they need not add up to 100.',
   'preferences.reset': 'Reset to defaults',
   'preferences.save': 'Save preferences',
+  'preferences.saved': 'Preferences saved',
   'preferences.skip': 'Skip for now',
 
   'validation.wholeEuros': 'Enter whole euros from 1 to {max}.',
@@ -217,6 +229,13 @@ export const sl: Record<Key, string> = {
   'screen.preferences': 'Preference',
   'screen.compare': 'Primerjava',
   'screen.apartment': 'Stanovanje',
+  'screen.settings': 'Nastavitve',
+
+  'settings.theme': 'Tema',
+  'settings.language': 'Jezik',
+  'settings.sameAsPhone': 'Enako kot telefon',
+  'settings.light': 'Svetla',
+  'settings.dark': 'Temna',
 
   'common.yes': 'Da',
   'common.no': 'Ne',
@@ -354,6 +373,7 @@ export const sl: Record<Key, string> = {
     'Koliko posamezen del šteje v oceno primernosti. Uteži so relativne, zato se jim ni treba seštevati v 100.',
   'preferences.reset': 'Ponastavi na privzeto',
   'preferences.save': 'Shrani preference',
+  'preferences.saved': 'Preference so shranjene',
   'preferences.skip': 'Preskoči zaenkrat',
 
   'validation.wholeEuros': 'Vnesi cele evre od 1 do {max}.',
@@ -419,38 +439,89 @@ export const sl: Record<Key, string> = {
   'importance.error': 'Tipična napaka: ±{value} / mesec',
 };
 
-// Read once at startup. Hermes ships Intl.
-const locale = Intl.DateTimeFormat().resolvedOptions().locale;
-const slovenian = locale.toLowerCase().startsWith('sl');
-const dictionary: Record<Key, string> = slovenian ? sl : en;
+export type LanguageChoice = 'system' | 'en' | 'sl';
+/** A translatable message, for text that is held in state: t(...message). */
+export type Message = [key: Key, params?: Record<string, string | number>];
 
-export function t(key: Key, params?: Record<string, string | number>): string {
-  return dictionary[key].replace(/\{(\w+)\}/g, (_, name: string) => String(params?.[name] ?? `{${name}}`));
+const STORAGE_KEY = 'language';
+// Hermes ships Intl.
+const phoneLocale = () => Intl.DateTimeFormat().resolvedOptions().locale;
+
+function translator(choice: LanguageChoice) {
+  const phone = phoneLocale();
+  const phoneSlovenian = phone.toLowerCase().startsWith('sl');
+  const slovenian = choice === 'system' ? phoneSlovenian : choice === 'sl';
+  // Dates follow the phone's own format, unless the student chose the other language.
+  const locale = slovenian === phoneSlovenian ? phone : slovenian ? 'sl-SI' : 'en-GB';
+  const dictionary: Record<Key, string> = slovenian ? sl : en;
+
+  function t(key: Key, params?: Record<string, string | number>): string {
+    return dictionary[key].replace(/\{(\w+)\}/g, (_, name: string) => String(params?.[name] ?? `{${name}}`));
+  }
+
+  /** In the app language: 3.6 in English, 3,6 in Slovenian. */
+  function decimal(value: number, digits?: number): string {
+    const text = digits === undefined ? String(value) : value.toFixed(digits);
+    return slovenian ? text.replace('.', ',') : text;
+  }
+
+  /** Whole euros in the app language: €440 in English, 440 € in Slovenian. */
+  function euros(cents: number): string {
+    const whole = Math.round(Math.abs(cents) / 100);
+    const sign = cents < 0 && whole > 0 ? '−' : '';
+    return slovenian ? `${sign}${whole}\u00a0€` : `${sign}€${whole}`;
+  }
+
+  /** With a plus when positive, e.g. +€20. */
+  function signedEuros(cents: number): string {
+    return Math.round(cents / 100) > 0 ? `+${euros(cents)}` : euros(cents);
+  }
+
+  /** Minutes, or hours and minutes from one hour on. */
+  function duration(minutes: number): string {
+    const total = Math.round(minutes);
+    const h = Math.floor(total / 60);
+    const n = total % 60;
+    if (h === 0) return t('common.minutes', { n });
+    return n === 0 ? t('common.hours', { h }) : t('common.hoursMinutes', { h, n });
+  }
+
+  const dateTime = (iso: string) => new Date(iso).toLocaleString(locale);
+
+  return { choice, phone, t, decimal, euros, signedEuros, duration, dateTime };
 }
 
-/** In the app language: 3.6 in English, 3,6 in Slovenian. */
-export function decimal(value: number, digits?: number): string {
-  const text = digits === undefined ? String(value) : value.toFixed(digits);
-  return slovenian ? text.replace('.', ',') : text;
+export type I18n = ReturnType<typeof translator>;
+
+let current = translator((Storage.getItemSync(STORAGE_KEY) as LanguageChoice | null) ?? 'system');
+const listeners = new Set<() => void>();
+
+function apply(choice: LanguageChoice) {
+  current = translator(choice);
+  listeners.forEach((listener) => listener());
 }
 
-/** Whole euros in the app language: €440 in English, 440 € in Slovenian. */
-export function euros(cents: number): string {
-  const whole = Math.round(Math.abs(cents) / 100);
-  const sign = cents < 0 && whole > 0 ? '−' : '';
-  return slovenian ? `${sign}${whole}\u00a0€` : `${sign}€${whole}`;
+export function setLanguage(choice: LanguageChoice) {
+  Storage.setItemSync(STORAGE_KEY, choice);
+  apply(choice);
 }
 
-/** With a plus when positive, e.g. +€20. */
-export function signedEuros(cents: number): string {
-  return Math.round(cents / 100) > 0 ? `+${euros(cents)}` : euros(cents);
+// The phone's language can change while the app is in the background.
+AppState.addEventListener('change', (state) => {
+  if (state === 'active' && phoneLocale() !== current.phone) apply(current.choice);
+});
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
-/** Minutes, or hours and minutes from one hour on. */
-export function duration(minutes: number): string {
-  const total = Math.round(minutes);
-  const h = Math.floor(total / 60);
-  const n = total % 60;
-  if (h === 0) return t('common.minutes', { n });
-  return n === 0 ? t('common.hours', { h }) : t('common.hoursMinutes', { h, n });
+/**
+ * The strings and number formats of the app language. Every component that shows text takes them from
+ * here, so a language change re-renders it without losing its state.
+ */
+export function useI18n(): I18n {
+  return useSyncExternalStore(subscribe, () => current);
 }

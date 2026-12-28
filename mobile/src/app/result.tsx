@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { EMPTY_FORM, saveDraft } from '@/lib/apartment';
-import { t } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { usePaint } from '@/lib/paint';
 import { getNewResult, type NewResult } from '@/lib/result';
 import { saveApartment } from '@/lib/saved';
@@ -26,6 +26,7 @@ export default function Result() {
 function NewAnalysis({ result }: { result: NewResult }) {
   const db = useSQLiteContext();
   const router = useRouter();
+  const { t } = useI18n();
   const paint = usePaint(result.nextId);
   const [status, setStatus] = useState<'new' | 'saving' | 'saved'>('new');
   const [saveFailed, setSaveFailed] = useState(false);
