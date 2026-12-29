@@ -4,7 +4,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import location, smoke
+from backend import location, pictures, smoke
 from backend.inference import MODEL_ENV
 from backend.main import app
 from backend.tests.test_inference import artifact_with_range  # noqa: F401 (fixture)
@@ -22,6 +22,11 @@ FERI_FEATURE = {
 def client(monkeypatch, artifact_with_range):  # noqa: F811
     monkeypatch.setenv(MODEL_ENV, str(artifact_with_range))
     monkeypatch.setattr(smoke, "deployed_model_version", lambda: "test")
+
+    async def tesseract(_):  # what Tesseract reads in smoke_listing_picture.jpg
+        return "Oddam 2-sobno stanovanje\nCena: 650,00 €/mesec\nVelikost: 45,5 m2"
+
+    monkeypatch.setattr(pictures, "tesseract", tesseract)
     mocked = httpx.Client(transport=httpx.MockTransport(Providers()))
     monkeypatch.setattr(location, "client", lambda: mocked)
     with TestClient(app) as client:
@@ -50,6 +55,19 @@ def test_unavailable_travel_times_fail(client, monkeypatch, capsys):
 
     assert not smoke.run(client)
     assert "travel times provider_unavailable" in capsys.readouterr().out
+
+
+def test_a_misread_listing_picture_fails(client, monkeypatch, capsys):
+    async def tesseract(_):
+        return "Cena: 560,00 €/mesec\nVelikost: 45,5 m2\n2-sobno"
+
+    monkeypatch.setattr(pictures, "tesseract", tesseract)
+
+    assert not smoke.run(client)
+    assert (
+        "FAIL  listing picture: read rent, size and rooms (56000"
+        in capsys.readouterr().out
+    )
 
 
 def test_listing_becomes_contract_apartment():

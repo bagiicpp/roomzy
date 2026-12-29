@@ -1,6 +1,6 @@
 # Roomzy: Development Plan and Status
 
-Status on 2026-12-28. [CONTEXT.md](../CONTEXT.md) holds ownership, workflow and decisions and wins over this document; the [GitHub Issues](https://github.com/bagiicpp/roomzy/issues) hold the tasks, assignees and acceptance criteria.
+Status on 2026-12-29. [CONTEXT.md](../CONTEXT.md) holds ownership, workflow and decisions and wins over this document; the [GitHub Issues](https://github.com/bagiicpp/roomzy/issues) hold the tasks, assignees and acceptance criteria.
 
 There are no fixed deadlines; this is a ~10-week project.
 
@@ -20,7 +20,7 @@ There are no fixed deadlines; this is a ~10-week project.
 | M8 ML depth I: likely range, explanation | #32, #33 | Done; the model with the range is deployed (#32 is not closed yet) |
 | M9 ML depth II: features, second model, error analysis | #34, #35, #36, #37 | Done; no model change adopted |
 | M10 Polish and deliverables | #38, #39, #40, #71–#83 | Demo video open |
-| Settings and listing pictures | #85: #86–#93 | Built, except measuring on Render and on real pictures (#89, #93); not checked on a phone or deployed |
+| Settings and listing pictures | #85: #86–#93 | Built and deployed; reading made-up pictures on Render takes about 3 s; not measured on real pictures (#89, #93) or checked on a phone |
 
 ## Still open
 
@@ -28,8 +28,8 @@ There are no fixed deadlines; this is a ~10-week project.
 - **#27:** run the phone checklist in [E2E-CHECK.md](E2E-CHECK.md).
 - **#68:** re-test the city medians and centre distance once there are 100 listings.
 - **#86–#88, #92:** check Settings, the Preferences tab and filling in from a picture on a phone.
-- **#89:** measure time and memory of reading a picture on Render.
-- **#93:** measure how well listing pictures are read, after deploying.
+- **#89:** Render's memory graph while reading, and timings on real pictures.
+- **#93:** run `uv run python -m backend.picture_quality` on about 40 real listing pictures (never committed) and document the totals.
 - **#40:** record the demo video.
 
 ## Repository structure

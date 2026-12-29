@@ -21,8 +21,6 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
-# Empty: Pillow is a main dependency now; kept for the #89 spike's `--group pictures`.
-pictures = []
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

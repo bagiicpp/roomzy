@@ -3,7 +3,7 @@
     uv run python -m backend.smoke [base-url]
 
 Wakes the server, then checks /model, /analyze on a few validation listings
-(shape and plausible values), outside coverage and /geocode. Prints one line
+(shape and plausible values), outside coverage, /geocode and /listing-picture. Prints one line
 per check and exits 1 if any fails. Makes about 8 requests, inside the rate
 limits (#39). Never run by pytest: tests/test_smoke.py checks the logic offline.
 """
@@ -15,7 +15,12 @@ from pathlib import Path
 
 import httpx
 
-from backend.schemas import AnalyzeResponse, GeocodeResult, ModelInfo
+from backend.schemas import (
+    AnalyzeResponse,
+    GeocodeResult,
+    ListingPictureValues,
+    ModelInfo,
+)
 from ml import evaluate
 
 DEPLOYED_URL = "https://roomzy-epr9.onrender.com"
@@ -30,6 +35,9 @@ FERI = {"label": "FERI", "latitude": 46.562063, "longitude": 15.623446}
 PREFERENCES = {"budgetCents": 60000, "targetSizeM2": 40}
 CELJE = (46.2309, 15.2604)
 GEOCODE_QUERY = "Koroška cesta 46 Maribor"
+# A made-up listing (#89): 650 EUR a month, 45.5 m2, 2 rooms.
+LISTING_PICTURE = Path(__file__).parent / "smoke_listing_picture.jpg"
+PICTURE_RENT_CENTS, PICTURE_SIZE_M2, PICTURE_ROOMS = 65000, 45.5, 2
 
 
 class CheckFailed(Exception):
@@ -186,6 +194,22 @@ def check_geocode(http: httpx.Client) -> str:
     return results[0].label
 
 
+def check_listing_picture(http: httpx.Client) -> str:
+    response = http.post(
+        "/listing-picture",
+        content=LISTING_PICTURE.read_bytes(),
+        headers={"Content-Type": "image/jpeg"},
+    )
+    expect(
+        response.status_code == 200, f"status {response.status_code} {response.text}"
+    )
+    values = ListingPictureValues.model_validate(response.json())
+    read = (values.asking_rent_cents, values.size_m2, values.rooms)
+    expected = (PICTURE_RENT_CENTS, PICTURE_SIZE_M2, PICTURE_ROOMS)
+    expect(read == expected, f"read rent, size and rooms {read}, expected {expected}")
+    return f"{values.asking_rent_cents / 100:.0f} EUR, {values.size_m2} m2, {values.rooms:g} rooms"
+
+
 def checks() -> list[tuple[str, Callable[[httpx.Client], str]]]:
     listed = [
         (
@@ -201,6 +225,7 @@ def checks() -> list[tuple[str, Callable[[httpx.Client], str]]]:
         *listed,
         ("analyze outside coverage", check_outside_coverage),
         ("geocode", check_geocode),
+        ("listing picture", check_listing_picture),
     ]
 
 

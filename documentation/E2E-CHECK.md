@@ -16,8 +16,9 @@ It wakes the server (the free instance can take about a minute), then checks:
 - `POST /analyze` on two validation listings per city (one with a destination): the response matches the contract, the estimated rent is 5–40 EUR/m², the explanation adds up to it, the likely range (if any) contains it, there is a suitability score and nearby services, and travel times when a destination is set.
 - `POST /analyze` in Celje: `outside_coverage`.
 - `GET /geocode` finds Koroška cesta 46 in Maribor, with the attribution header.
+- `POST /listing-picture` reads the made-up listing in `backend/smoke_listing_picture.jpg`: 650 EUR, 45.5 m², 2 rooms.
 
-It prints one PASS/FAIL line per check and exits 1 if any fails. It sends 5 analyses, so wait a minute between two runs or the second hits the rate limit of 10 a minute (#39). Its logic is tested offline in `backend/tests/test_smoke.py`; CI never calls the deployment.
+It prints one PASS/FAIL line per check and exits 1 if any fails. It sends 5 analyses and 1 picture, so wait a minute between two runs or the second hits the rate limit of 10 a minute (#39). Its logic is tested offline in `backend/tests/test_smoke.py`; CI never calls the deployment.
 
 ### Results
 
@@ -25,6 +26,7 @@ It prints one PASS/FAIL line per check and exits 1 if any fails. It sends 5 anal
 | --- | --- | --- |
 | 2026-12-14 | pooled-2026-12-08 | 2 of 8 pass. See below. |
 | 2026-12-23 | pooled-2026-12-22 | 8 of 8 pass, including the likely range and geocode. |
+| 2026-12-29 | pooled-2026-12-22 | 9 of 9 pass, including the new listing picture check. |
 
 Run 2026-12-14, before this branch was merged:
 
@@ -70,4 +72,4 @@ Run details: date, phone and OS, app build, model version from `/model`.
 - The free Render instance sleeps when idle: the first request can take about a minute.
 - OpenRouteService's free quota is 500 matrix requests a day, two per Analysis; above it travel times are unavailable until the quota resets.
 - Each phone may send 10 analyses and 60 address searches a minute (#39), and 6 listing pictures.
-- The smoke script does not check `POST /listing-picture`. Steps 16 to 19 need a deployment that has it.
+- Steps 16 to 19 need a deployment that has `POST /listing-picture`.
