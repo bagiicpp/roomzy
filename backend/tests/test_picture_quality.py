@@ -2,11 +2,12 @@
 
 import io
 
+import httpx
 import pytest
 from PIL import Image
 
 from backend import picture_quality
-from backend.picture_quality import FIELDS, outcome, report, score, shrink
+from backend.picture_quality import FIELDS, outcome, read_picture, report, score, shrink
 
 READ = {
     "addressText": "Koroška cesta 46, Maribor",
@@ -41,6 +42,52 @@ READ = {
 )
 def test_outcome(field, expected, result):
     assert outcome(field, expected, READ) == result
+
+
+@pytest.mark.parametrize(
+    ("expected", "read", "result"),
+    [
+        ("Koroška cesta 4", "Koroška cesta 46, Maribor", "wrong"),
+        ("Koroška cesta 42", "Koroška cesta 4, 2000 Maribor", "wrong"),
+        ("Koroška cesta 4", "Koroška cesta 4a, Maribor", "wrong"),
+        ("Koroška cesta 4a", "KOROSKA CESTA 4 A, Maribor", "right"),
+        ("Koroška cesta 4", "Koroška cesta 4, 2000 Maribor", "right"),
+    ],
+)
+def test_the_whole_house_number_must_match(expected, read, result):
+    assert outcome("address", expected, {"addressText": read}) == result
+
+
+@pytest.mark.parametrize(
+    "bad", [{"size_m2": "45,5"}, {"file": "missing.png"}, {"kind": "scan"}]
+)
+def test_a_bad_row_is_refused_before_any_picture_is_sent(tmp_path, bad):
+    Image.new("RGB", (100, 100)).save(tmp_path / "a.png")
+    row = {f: "" for f in FIELDS} | {"file": "a.png", "kind": "photo"}
+    sent = []
+
+    with pytest.raises(ValueError, match="picture 2"):
+        score([row, row | bad], sent.append, tmp_path)
+
+    assert sent == []
+
+
+def test_a_time_out_is_counted_and_the_run_goes_on(tmp_path):
+    Image.new("RGB", (100, 100)).save(tmp_path / "a.png")
+    row = {f: "" for f in FIELDS} | {"file": "a.png", "kind": "photo"}
+    calls = []
+
+    def answer(request):
+        calls.append(request)
+        if len(calls) == 1:
+            raise httpx.ReadTimeout("slow")
+        return httpx.Response(200, json=READ)
+
+    transport = httpx.MockTransport(answer)
+    with httpx.Client(transport=transport, base_url="http://test") as http:
+        results = score([row, row], lambda p: read_picture(http, p), tmp_path)
+
+    assert "photo: 2 pictures (1 x no answer, 1 x 200)" in report(results)
 
 
 def test_a_value_the_listing_doesnt_show_is_wrong():

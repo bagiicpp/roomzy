@@ -19,6 +19,7 @@ anyway counts as wrong. Yes/no columns take yes, no or empty:
 
 import csv
 import io
+import re
 import statistics
 import sys
 import time
@@ -41,9 +42,12 @@ OUTCOMES = ("right", "wrong", "empty")
 
 
 def plain(text: str) -> str:
-    """Lowercase letters and digits only, without accents."""
-    text = unicodedata.normalize("NFKD", text.lower())
-    return "".join(c for c in text.encode("ascii", "ignore").decode() if c.isalnum())
+    """Lowercase words without accents, spaces around each, so only whole words match."""
+    text = (
+        unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()
+    )
+    text = re.sub(r"(\d) ([a-z])\b", r"\1\2", text)  # "46 a" is house number 46a
+    return f" {' '.join(re.findall('[a-z0-9]+', text))} "
 
 
 def yes_no(text: str) -> bool:
@@ -108,12 +112,17 @@ def shrink(picture: bytes) -> bytes:
 
 
 def read_picture(http: httpx.Client, picture: bytes) -> tuple[int, dict, float]:
-    """Status, response and seconds. Waits and tries again once when the API is busy."""
+    """Status (0 for no answer), response and seconds. Tries once more when the API is busy."""
     for attempt in range(2):
         started = time.perf_counter()
-        response = http.post(
-            "/listing-picture", content=picture, headers={"Content-Type": "image/jpeg"}
-        )
+        try:
+            response = http.post(
+                "/listing-picture",
+                content=picture,
+                headers={"Content-Type": "image/jpeg"},
+            )
+        except httpx.TransportError:  # one time-out must not lose the whole run
+            return 0, {}, time.perf_counter() - started
         seconds = time.perf_counter() - started
         busy = response.status_code == 429 or (
             response.status_code == 503 and "reader_busy" in response.text
@@ -125,14 +134,34 @@ def read_picture(http: httpx.Client, picture: bytes) -> tuple[int, dict, float]:
     return response.status_code, answer, seconds
 
 
+def prepare(answers: list[dict], folder: Path) -> list[bytes]:
+    """The pictures to send. Refuses a bad row now, not minutes into the run."""
+    pictures = []
+    for i, row in enumerate(answers, 1):
+        if missing := {"file", "kind", *FIELDS} - row.keys():
+            raise ValueError(f"answers.csv has no column {', '.join(sorted(missing))}")
+        if row["kind"] not in KINDS:
+            raise ValueError(f"picture {i}: kind must be screenshot or photo")
+        for field, (parse, _, _) in FIELDS.items():
+            try:
+                if row[field]:
+                    parse(row[field])
+            except ValueError:
+                raise ValueError(f"picture {i}: {field} is not valid") from None
+        try:
+            pictures.append(shrink((folder / row["file"]).read_bytes()))
+        except OSError:
+            raise ValueError(f"picture {i}: file missing or not a picture") from None
+    return pictures
+
+
 def score(
     answers: list[dict], read: Callable[[bytes], tuple[int, dict, float]], folder: Path
 ):
     results = []
-    for i, row in enumerate(answers):
-        if row["kind"] not in KINDS:
-            raise ValueError(f"kind must be screenshot or photo, not {row['kind']!r}")
-        status, response, seconds = read(shrink((folder / row["file"]).read_bytes()))
+    pictures = prepare(answers, folder)
+    for i, (row, picture) in enumerate(zip(answers, pictures, strict=True)):
+        status, response, seconds = read(picture)
         # 422 nothing_read is an answer: every field was left empty.
         answered = status in (200, 422)
         outcomes = {f: outcome(f, row[f], response) for f in FIELDS} if answered else {}
@@ -181,7 +210,7 @@ def report(results: list[dict]) -> str:
             if seconds
             else ""
         )
-        shown = ", ".join(f"{n} x {s}" for s, n in statuses.items())
+        shown = ", ".join(f"{n} x {s or 'no answer'}" for s, n in statuses.items())
         lines.append(f"- {kind}: {len(of_kind)} pictures ({shown}){timing}")
     lines.append(
         "- Address: right means the street and number were read; it is never chosen as the location."
