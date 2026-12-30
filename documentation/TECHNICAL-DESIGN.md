@@ -89,7 +89,7 @@ Fields are camelCase JSON, money is integer EUR cents, and a missing value is nu
 
 One picture is read at a time, on one thread and at a lower priority, so `/analyze` goes first.
 
-**Measured so far:** only in a local container limited to 512 MB and 0.1 CPU, on made-up pictures.
+**Measured locally**, in a container limited to 512 MB and 0.1 CPU, on made-up pictures:
 
 | Picture | Time |
 | --- | --- |
@@ -97,7 +97,16 @@ One picture is read at a time, on one thread and at a lower priority, so `/analy
 | Blurred and rotated picture, 1600 px | 13.9 s |
 | 2400 px | Over the 30 s limit |
 
-Memory peaked at 224 MB for the whole API, the rent model included. Reading has not been measured on Render, and accuracy on real listing pictures is not measured yet (#89, #93).
+Memory peaked at 224 MB for the whole API, the rent model included.
+
+**Measured on Render** on 2026-12-29 (model `pooled-2026-12-22`), on other made-up pictures, one every 11 s. Times include the network.
+
+| Picture | Pictures | Median | Longest | Rent, size, rooms and address |
+| --- | --- | --- | --- | --- |
+| Screenshot, 720 × 1600 px | 4 | 2.9 s | 3.2 s | All right |
+| Blurred and rotated picture, 1200 × 1600 px | 4 | 2.7 s | 2.9 s | All right |
+
+The API stayed up: `/analyze` and `/health` answered 200 right after, and of two pictures sent at once one was read and the other got `reader_busy`. Memory on Render was not measured, and accuracy on real listing pictures is not measured yet (#89, #93).
 
 ## Machine learning
 
